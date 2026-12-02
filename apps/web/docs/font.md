@@ -6,9 +6,9 @@ A type system for a community-focused voice and video app. The display face has 
 
 | Role | Font | Why |
 |---|---|---|
-| Display / headings | Bricolage Grotesque | Warm and characterful without being distracting. Suits server names, modal titles, and the join screen. |
-| Body / UI | Instrument Sans | Clean and compact, legible at 13–14px in chat messages and member lists. |
-| Mono | JetBrains Mono | Timestamps, room codes, invite links, and code blocks. |
+| UI and headings | Plus Jakarta Sans | One sans for body, controls and headlines. |
+| Display accent | Instrument Serif (italic) | Single emphasised words in headlines. Scaled to 1.16em with the `sgm-serif` class. |
+| Mono | JetBrains Mono | Telemetry, room codes and timers, with tabular numbers. |
 
 All three are available on Google Fonts.
 
@@ -26,6 +26,5 @@ All three are available on Google Fonts.
 ## Pairing Notes
 
 - **Use the `ui` size for dense lists.** Member and channel lists read cleaner at 13px with medium weight (500) than at body size.
-- **Keep Bricolage out of small text.** Its character shows at display sizes and gets busy in paragraphs.
+- **Keep Instrument Serif to accents.** Never use it for body or control text.
 - **Use tabular numbers for counts and timers.** Add `font-variant-numeric: tabular-nums` to call durations and participant counts so they don't shift as digits change.
-- **Palette pairing.** The ember palette suits Bricolage's warmth. The teal palette may look better with a more neutral display face such as Manrope.
