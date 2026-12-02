@@ -175,3 +175,24 @@ test("Error Handling - errorHandler formats internal errors as JSON without stac
     server.close();
   }
 });
+
+test("Health Route - /health/probe serves capped payloads and accepts uploads", async () => {
+  const app = express();
+  app.use("/", healthRouter);
+  const server = app.listen(0);
+  const { port } = server.address();
+  try {
+    const down = await fetch(`http://127.0.0.1:${port}/health/probe?bytes=1000`);
+    assert.equal((await down.arrayBuffer()).byteLength, 1000);
+    const capped = await fetch(`http://127.0.0.1:${port}/health/probe?bytes=99999999`);
+    assert.equal((await capped.arrayBuffer()).byteLength, 256 * 1024);
+    const up = await fetch(`http://127.0.0.1:${port}/health/probe`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: new Uint8Array(5000),
+    });
+    assert.equal((await up.json()).received, 5000);
+  } finally {
+    server.close();
+  }
+});
