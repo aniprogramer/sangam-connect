@@ -143,7 +143,9 @@ test("Room Route - GET /:roomId/messages returns paginated history", async () =>
     await new Promise((resolve) => server.listen(0, resolve));
     const port = server.address().port;
 
-    const res = await fetch(`http://127.0.0.1:${port}/api/v1/rooms/test-room/messages?limit=2`);
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/rooms/test-room/messages?limit=2`, {
+      headers: { Authorization: `Bearer ${createLiveKitToken({ identity: "g-1", roomName: "test-room" })}` },
+    });
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.equal(Array.isArray(data), true);
