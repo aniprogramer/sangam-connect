@@ -4,6 +4,8 @@ import { createServer } from "node:http";
 import { createLiveKitToken } from "../services/livekit.service.js";
 import { connectToSocket } from "../controllers/socketManager.js";
 
+const tokenFor = (roomName) => createLiveKitToken({ identity: "g-test", roomName });
+
 test("LiveKit Service - creates valid HS256 JWT with correct claims", () => {
   const token = createLiveKitToken({
     apiKey: "test-api-key",
@@ -61,7 +63,7 @@ test("SocketManager - verifies reaction relay to room participants", () => {
   });
 
   try {
-    joinHandler("test-room-reaction", { username: "Alice" });
+    joinHandler("test-room-reaction", { username: "Alice", token: tokenFor("test-room-reaction") });
     reactionHandler("🎉");
     const reactionEvents = emitted.filter((e) => e.eventName === "reaction");
     assert.equal(reactionEvents.length, 1);
@@ -119,12 +121,12 @@ test("SocketManager - handles join-call deduplication and media-state relay", ()
 
   try {
     // Socket 1 joins room
-    joinHandler1("room-test-101", { username: "Alice", userId: "user-123" });
+    joinHandler1("room-test-101", { username: "Alice", userId: "user-123", token: tokenFor("room-test-101") });
     // Re-join same room (same socket ID should be deduplicated)
-    joinHandler1("room-test-101", { username: "Alice", userId: "user-123" });
+    joinHandler1("room-test-101", { username: "Alice", userId: "user-123", token: tokenFor("room-test-101") });
 
     // Socket 2 joins same room
-    joinHandler2("room-test-101", { username: "Bob", userId: "user-456" });
+    joinHandler2("room-test-101", { username: "Bob", userId: "user-456", token: tokenFor("room-test-101") });
 
     // Alice changes media state (turns camera off)
     mediaHandler1({ camera: false, mic: true });
@@ -188,10 +190,10 @@ test("SocketManager - supports same user in multiple tabs concurrently (Issue 4)
     const room = "room-multi-session";
 
     // Alice joins from Tab 1
-    joinTab1(room, { username: "Alice (Tab 1)", userId: commonUserId });
+    joinTab1(room, { username: "Alice (Tab 1)", userId: commonUserId, token: tokenFor(room) });
 
     // Alice joins from Tab 2 with the same account
-    joinTab2(room, { username: "Alice (Tab 2)", userId: commonUserId });
+    joinTab2(room, { username: "Alice (Tab 2)", userId: commonUserId, token: tokenFor(room) });
 
     // Verify Tab 2 joining does NOT kick out Tab 1
     const userLeftForTab1 = broadcastEvents.filter(
@@ -251,13 +253,13 @@ test("SocketManager - Room Expiration & Inactivity Grace Period Policy (Phase Si
   const room = "room-grace-period-test";
 
   // Step 1: User 1 joins room
-  join1(room, { username: "User 1" });
+  join1(room, { username: "User 1", token: tokenFor(room) });
 
   // Step 2: User 1 leaves room (room now empty)
   leave1();
 
   // Step 3: Rejoin before expiration (within grace period) -> should succeed
-  join2(room, { username: "User 2" });
+  join2(room, { username: "User 2", token: tokenFor(room) });
   assert.equal(
     socket2Emitted.filter((e) => e.event === "room-error").length,
     0,
@@ -284,7 +286,7 @@ test("SocketManager - Room Expiration & Inactivity Grace Period Policy (Phase Si
     },
   };
   listeners[0](s3);
-  join3(room, { username: "User 3" });
+  join3(room, { username: "User 3", token: tokenFor(room) });
 
   const roomError = socket3Emitted.find((e) => e.event === "room-error");
   assert.ok(roomError, "Expired room must emit room-error to joining client");
