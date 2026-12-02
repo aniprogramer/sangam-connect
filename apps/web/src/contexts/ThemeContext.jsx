@@ -1,56 +1,27 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect } from "react";
 
-const THEME_STORAGE_KEY = "sangam_theme";
+// Sangam ships a single theme: Midnight brass. The context stays so existing
+// consumers keep working, but there is nothing to switch.
+export const THEME = "dark";
+export const THEME_COLOR = "#0E1622";
+const LEGACY_STORAGE_KEY = "sangam_theme";
 
-export const ThemeContext = createContext({
-  theme: "dark",
-  toggleTheme: () => {},
-  setTheme: () => {},
-});
+const value = { theme: THEME, isDark: true, toggleTheme: () => {}, setTheme: () => {} };
+
+export const ThemeContext = createContext(value);
 
 export const useTheme = () => useContext(ThemeContext);
 
 export const ThemeProvider = ({ children }) => {
-  const [theme, setThemeState] = useState(() => {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem(THEME_STORAGE_KEY);
-      if (stored === "light" || stored === "dark") return stored;
-      // Default to dark theme for Sangam Connect
-      return "dark";
-    }
-    return "dark";
-  });
-
-  const applyTheme = (newTheme) => {
-    setThemeState(newTheme);
-    if (typeof window !== "undefined") {
-      localStorage.setItem(THEME_STORAGE_KEY, newTheme);
-      document.documentElement.setAttribute("data-theme", newTheme);
-    }
-  };
-
-  const toggleTheme = () => {
-    applyTheme(theme === "dark" ? "light" : "dark");
-  };
-
-  // Sync on mount and listen to cross-tab storage changes
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.setAttribute("data-theme", THEME);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR);
+    try {
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+      // storage unavailable (private mode): nothing to clean up
+    }
+  }, []);
 
-    const handleStorageChange = (e) => {
-      if (e.key === THEME_STORAGE_KEY && (e.newValue === "light" || e.newValue === "dark")) {
-        setThemeState(e.newValue);
-        document.documentElement.setAttribute("data-theme", e.newValue);
-      }
-    };
-
-    window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
-  }, [theme]);
-
-  return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme: applyTheme }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };
