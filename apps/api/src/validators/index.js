@@ -57,6 +57,33 @@ export const livekitTokenSchema = z.object({
   isGuest: z.boolean().optional(),
   avatar: z.string().nullable().optional(),
   roomAdmin: z.boolean().optional(),
+  // Guests only: a random per-browser secret, so a guest keeps their role across rejoins.
+  guestKey: z.string().regex(/^[a-f0-9]{32,64}$/).optional(),
+});
+
+// Personal-room handle: 3-30 chars, lowercase letters, digits and inner hyphens.
+export const HANDLE_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/;
+
+export const updateProfileSchema = z
+  .object({
+    name: z.string().trim().min(1, "Name cannot be empty.").max(60, "Name is too long.").optional(),
+    username: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(HANDLE_PATTERN, "Handle must be 3-30 characters: letters, numbers and hyphens, not starting or ending with a hyphen.")
+      .refine((v) => !v.includes("--"), "Handle cannot contain two hyphens in a row.")
+      .optional(),
+  })
+  .refine((d) => d.name !== undefined || d.username !== undefined, { message: "Nothing to update." });
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Enter your current password."),
+  newPassword: z.string().min(6, "New password must be at least 6 characters long.").max(128),
+});
+
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, "Enter your password to confirm."),
 });
 
 export const chatMessageSchema = z.object({
