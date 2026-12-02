@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="apps/web/public/assets/branding/sangam-logo.png" alt="Sangam Connect logo" width="100" />
+<img src="apps/web/public/favicon.svg" alt="Sangam Connect logo: a brass and ivory S mark on midnight" width="100" />
 
 # Sangam Connect
 
@@ -17,7 +17,7 @@ Video meetings for small teams and large webinar-style rooms, built on a LiveKit
 [![LiveKit](https://img.shields.io/badge/LiveKit-SFU-FF5E36?style=flat-square)](https://livekit.io/)
 [![License](https://img.shields.io/badge/License-ISC-blue?style=flat-square)](LICENSE)
 
-[Features](#key-features) · [Architecture](#system-architecture) · [Quick Start](#getting-started) · [API](#api-reference) · [Contributing](#contributing)
+[Features](#key-features) · [Design system](#design-system) · [Architecture](#system-architecture) · [Quick Start](#getting-started) · [API](#api-reference) · [Contributing](#contributing)
 
 </div>
 
@@ -28,6 +28,7 @@ Video meetings for small teams and large webinar-style rooms, built on a LiveKit
 - [Overview](#overview)
 - [Screenshots](#screenshots)
 - [Key Features](#key-features)
+- [Design System](#design-system)
 - [System Architecture](#system-architecture)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
@@ -47,7 +48,7 @@ Video meetings for small teams and large webinar-style rooms, built on a LiveKit
 
 Sangam Connect is a video conferencing app. A LiveKit SFU forwards the audio and video. A Node.js API issues LiveKit tokens and handles accounts, room state and moderation. Socket.IO carries chat, reactions, hand-raise, captions and the waiting room.
 
-Each room has server-assigned roles: host, co-host, speaker and attendee. Once a room grows past a set size, new joiners come in as listen-only attendees. A host can then let them speak live, without a rejoin. The web client has a dual-theme design system and a WebGL raymarched sculpture on the landing page.
+Each room has server-assigned roles: host, co-host, speaker and attendee. Once a room grows past a set size, new joiners come in as listen-only attendees. A host can then let them speak live, without a rejoin. The web client uses a single dark "Midnight brass" design system. Signed-in users get a dashboard and a profile page, and guests can start a 25-minute call without an account.
 
 ---
 
@@ -55,13 +56,13 @@ Each room has server-assigned roles: host, co-host, speaker and attendee. Once a
 
 > No screenshots are in the repository yet. Add images under `docs/screenshots/` and replace the placeholders below.
 
-| Landing | Home | Meeting room |
+| Landing | Sign in | Home |
 | :---: | :---: | :---: |
-| _TODO: landing.png_ | _TODO: home.png_ | _TODO: meeting.png_ |
+| _TODO: landing.png_ | _TODO: auth.png_ | _TODO: home.png_ |
 
-| Light theme | Dark theme |
+| Profile | Meeting room |
 | :---: | :---: |
-| _TODO: theme-light.png_ | _TODO: theme-dark.png_ |
+| _TODO: profile.png_ | _TODO: meeting.png_ |
 
 ---
 
@@ -70,25 +71,67 @@ Each room has server-assigned roles: host, co-host, speaker and attendee. Once a
 ### Accounts and security
 - Email and password sign-up with a 6-digit email OTP (expires in 10 minutes, attempt-limited, resend cooldown).
 - JWT access tokens (15 min) with rotating refresh tokens and refresh-token reuse detection.
-- Rate limits on the login, register, OTP and refresh endpoints. Request validation uses `zod`, plus `helmet`, an origin allow-list for CORS, and structured `pino` logs.
+- Rate limits on the login, register, OTP, refresh, password-change and account-deletion endpoints. Request validation uses `zod`, plus `helmet`, an origin allow-list for CORS, and structured `pino` logs.
+
+- **Profile page (`/profile`):** edit the display name and the personal-room handle (checked for format, reserved words and availability; meeting history moves with it), change the password (other devices are signed out), sign out everywhere, and delete the account with a password check. It also shows meeting stats, the personal room link and camera and mic settings.
+- **Signed-in routing:** signed-in users are redirected from the public pages (`/`, `/auth`, `/login`, `/register`) to `/home`, and the logo goes to `/home`. Only guests see the landing page link.
+- **Token refresh before joining:** the client refreshes an expired 15-minute access token before requesting a LiveKit token, so a signed-in host never silently joins as a guest.
 
 ### Meetings
 - **LiveKit SFU media:** camera, microphone and screen share go through the SFU, not peer-to-peer.
-- **Roles:** host, co-host, speaker and attendee are resolved on the server. The room creator is host.
+- **Roles:** host, co-host, speaker and attendee are resolved on the server. The room creator is host, and the owner of a personal room is always its host. Guests keep a stable per-browser guest key, so a refresh does not lose their role.
 - **Large rooms:** above `LARGE_ROOM_THRESHOLD` (default 50), new joiners are listen-only attendees. `MAX_PARTICIPANTS` (default 500) caps a room with `ROOM_FULL`.
 - **Hand-raise to speak:** attendees raise a hand, and hosts approve them from the participants panel. Permissions change live through the LiveKit server API.
-- **Host controls:** mute all, mute one person, remove, lock or unlock the room, waiting room (admit or deny), transfer host, and promote or demote. Every control is checked on the server against the caller's LiveKit token.
+- **Host controls:** mute all (skips the person who pressed it), mute one person, remove (also kicks the person on the SFU), lock or unlock the room, waiting room on/off toggle with admit or deny, transfer host (the old host becomes co-host), and promote or demote. Every control is checked on the server against the caller's LiveKit token.
+- **End for everyone:** the host's Leave button offers "Leave" or "End for everyone". Ending closes the LiveKit room and tells everyone the host ended the meeting.
 - **Adaptive media:** `adaptiveStream`, `dynacast`, simulcast (180p and 360p layers), and Opus DTX/RED. Web and mobile share these settings in `packages/shared`.
-- **In-call tools:** persistent chat with history replay, file and image attachments (sent inline as data URLs), emoji reactions, live captions (browser Web Speech API), gallery and speaker views with pages of 25 tiles, picture-in-picture, a device settings modal and keyboard shortcuts.
-- **Room lifecycle:** an empty room expires after a 15-minute grace period (`ROOM_GRACE_PERIOD_MS`).
-- **Personal rooms:** `/@username` links map to a permanent `user-<username>` room.
-- **Network badge:** shows connection quality, and "Reconnecting" while LiveKit reconnects.
-- **Recording and breakout rooms:** server state and broadcasts only. Recording does not call LiveKit Egress yet (see [Roadmap](#roadmap)).
+- **In-call tools:** persistent chat with history replay, file and image attachments (sent inline as data URLs, 2.5 MB limit with a clear error), emoji reactions, live captions (browser Web Speech API; a message shows in browsers without it), gallery and speaker views with pages of 25 tiles, picture-in-picture, a device settings modal and keyboard shortcuts.
+- **Local recording:** the host or co-host records the call tab in their own browser (everyone's audio plus the host's mic) with `MediaRecorder` and `getDisplayMedia`. A `.webm` file downloads when recording stops. Server-side recording through LiveKit Egress is not built yet.
+- **Room lifecycle:** an empty room expires after a 15-minute grace period (`ROOM_GRACE_PERIOD_MS`). The creator can reopen an expired room, and personal rooms never expire.
+- **Personal rooms:** `/@username` links map to a permanent `user-<username>` room owned by that user.
+- **Meeting history:** any successful join is recorded, including joins from a shared link.
+- **Network diagnostics:** a badge on the dashboard and lobby, and a popover in the call. Outside a call it measures real latency, jitter and loss with timed requests to the API (`/health/probe`) and real download and upload speed (shown in Mbps) every 10 seconds. In a call it reads live WebRTC statistics. It shows "Reconnecting" while LiveKit reconnects.
+- **Breakout rooms:** server routes and broadcasts only. There is no UI to create them yet (see [Roadmap](#roadmap)).
 
 ### Interface
-- **Dual-theme design system:** Warm Paper (light, `#FCF8F4` base) and Charcoal Ember (dark, `#14120F` base). Tokens live in `palette.css` and are scoped with `:root[data-theme]`, and the chosen theme syncs across browser tabs. The meeting room always uses the dark theme.
-- **WebGL sculpture:** `SangamSculpture3D.jsx` renders a GPU-raymarched 3D ribbon in a native WebGL canvas.
-- **Meeting history:** list, delete and clear past meeting codes.
+- **Midnight brass design system:** one dark theme, no theme switch. See [Design System](#design-system).
+- **Landing page:** a sticky, translucent navbar over a 3D hero (a ring of participant tiles around the logo) built with CSS 3D transforms, with sections for the engine, big rooms, in-call tools and host control.
+- **Sign-in and create-account page:** a split layout with a 3D tile wall, tabs for sign in and create account, the 6-digit OTP step and the free 25-minute guest call.
+- **Dashboard (`/home`):** a hero with the user's name sized to fit any width (container queries), recent meetings, the personal room card and stats.
+- **Guest pass:** calls started from the landing or sign-in page have a 25-minute countdown. It is enforced in the browser only, not by the API.
+- **Meeting history (`/history`):** list, delete and clear past meeting codes.
+- **Responsive and accessible:** every page works from phones to wide desktops, and the 3D motion respects `prefers-reduced-motion`.
+
+---
+
+## Design System
+
+**Midnight brass** is a single dark palette. Tokens live in `apps/web/src/styles/palette.css` and `components/studio/theme.js`.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| Midnight | `#0E1622` | Page background |
+| Ink 2 | `#131D2B` | Raised surfaces |
+| Card | `#16222F` | Cards and panels |
+| Ivory | `#F1EBDD` | Primary text |
+| Steel | `#BCC4CF` | Secondary text |
+| Dim | `#8A94A3` | Muted text and labels |
+| Brass | `#D9A55B` | Accent |
+| Brass high | `#F1D29A` | Accent highlights |
+
+**Type:** Archivo (wide, up to 125% stretch) for display text, Plus Jakarta Sans for body text, JetBrains Mono for labels and numbers, and Instrument Serif italic for accents. All load from Google Fonts in `apps/web/index.html`.
+
+### Logo
+
+The mark is an "S" built from two stacked strokes that meet in the middle (the confluence of voices): an ivory upper stroke and a brass-gradient lower stroke on a midnight rounded square. The drawing is unchanged from the original; only the colors were updated to the palette above.
+
+| File | Use |
+| --- | --- |
+| `apps/web/public/favicon.svg` | Favicon and README logo (midnight tile, ivory and brass) |
+| `apps/web/public/sangam-mark-dark.svg` | Mark for dark backgrounds |
+| `apps/web/public/sangam-mark-light.svg` | Mark for light backgrounds |
+| `apps/web/public/apple-touch-icon.png` | iOS home screen icon |
+| `apps/web/src/components/SangamLogo.jsx` | React component with the wordmark ("Sangam" with italic brass "connect") |
 
 ---
 
@@ -212,9 +255,10 @@ erDiagram
 ### Design decisions and limitations
 
 - **SFU instead of mesh.** In a mesh, each client uploads one stream per peer, so upload grows with room size. With the SFU, each publisher uploads once and LiveKit forwards a suitable simulcast layer to each viewer. Large rooms work by keeping most people as attendees.
-- **Server-side roles.** The server never trusts a client's identity or role. A logged-in user gets the identity `u-<userId>-<random>`, so two tabs don't kick each other. A guest gets `g-<random>`.
+- **Server-side roles.** The server never trusts a client's identity or role. A logged-in user gets the identity `u-<userId>-<random>`, so two tabs don't kick each other. A guest gets `g-<guestKey>-<random>`, where the guest key is stable per browser, so a refresh keeps the guest's role.
 - **Per-process socket state.** The Redis adapter exists, but `socketManager.js` keeps room membership in memory. Running more than one API process needs Phase 4 of `docs/livekit-migration-plan.md`.
-- **Remove is cooperative.** "Remove participant" asks the client to leave. It does not call LiveKit `removeParticipant` yet.
+- **Remove is enforced.** "Remove participant" notifies the client and also calls LiveKit `removeParticipant`, so a modified browser cannot ignore it.
+- **Recording is local.** It runs in the host's browser and saves a file there. It is not stored on the server.
 - **Webhook URL.** `livekit.yaml` posts webhooks to `127.0.0.1:8002`. It must match the API `PORT`.
 
 ---
@@ -226,7 +270,8 @@ erDiagram
 | Web UI | React / React DOM | 19.2.7 | Component UI |
 | Routing | React Router DOM | 7.18.1 | Client routes |
 | Build | Vite | 8.3.4 | Dev server and bundler |
-| UI kit | MUI Material + Icons | 9.2.0 | Icons and primitives |
+| Styling | Tailwind CSS (no preflight) | 4.3.5 | Utility classes |
+| Icons | lucide-react | 1.85.0 | Icons |
 | Media client | livekit-client | 2.23.0 | WebRTC to the SFU |
 | Media UI | @livekit/components-react | 2.9.24 | Room context and hooks |
 | Realtime client | socket.io-client | 4.8.3 | Chat and presence |
@@ -260,14 +305,14 @@ erDiagram
 │   │       ├── config/               # Env validation (index.js) and CORS allow-list (cors.js)
 │   │       ├── controllers/
 │   │       │   ├── socketManager.js  # Socket.IO events: chat, presence, hand-raise, captions
-│   │       │   └── user.controller.js# Auth, OTP, refresh rotation, history
+│   │       │   └── user.controller.js# Auth, OTP, refresh rotation, history, profile, account deletion
 │   │       ├── middlewares/error.js  # 404 and JSON error handler
 │   │       ├── models/               # user, refreshToken, meeting, room, message
 │   │       ├── routes/
-│   │       │   ├── users.routes.js   # /api/v1/users
+│   │       │   ├── users.routes.js   # /api/v1/users (auth, profile, history)
 │   │       │   ├── livekit.routes.js # /api/v1/livekit (token, webhook)
 │   │       │   ├── room.routes.js    # /api/v1/rooms (state, moderation, roles)
-│   │       │   └── health.routes.js  # /health and /ready
+│   │       │   └── health.routes.js  # /health, /health/probe and /ready
 │   │       ├── services/
 │   │       │   ├── livekit.service.js# Token minting, roles, RoomService client
 │   │       │   ├── roomState.service.js # Redis or in-memory room state
@@ -279,17 +324,17 @@ erDiagram
 │   │   ├── .env.example              # Web environment template
 │   │   ├── index.html
 │   │   ├── vite.config.js            # Port 5173, proxy to :8002
-│   │   ├── public/assets/            # Branding and illustration images
+│   │   ├── public/                   # favicon.svg, sangam-mark-*.svg, apple-touch-icon.png, assets/
 │   │   └── src/
 │   │       ├── App.jsx               # Route map
 │   │       ├── environment.js        # API base URL
-│   │       ├── components/           # ParticipantsPanel, NetworkStatusBadge, SangamSculpture3D, ui/
+│   │       ├── components/           # studio/, stage/, ParticipantsPanel, NetworkStatusBadge, ui/
 │   │       ├── contexts/             # AuthContext, ThemeContext
-│   │       ├── hooks/                # useNetworkDiagnostics
-│   │       ├── lib/                  # api.js (axios), socket.js (Socket.IO singleton)
-│   │       ├── pages/                # landing, authentication, home, history, VideoMeet
+│   │       ├── hooks/                # useNetworkDiagnostics, useRoomSocket, useLocalRecorder, useStageShortcuts
+│   │       ├── lib/                  # api.js (axios + token refresh), socket.js (Socket.IO singleton), guestSession.js (guest key and pass)
+│   │       ├── pages/                # landing, authentication, home, profile, history, VideoMeet
 │   │       ├── styles/               # CSS modules and palette.css theme tokens
-│   │       └── utils/                # withAuth guard, room and audio helpers
+│   │       └── utils/                # withAuth and PublicOnly route guards, room and audio helpers
 │   └── mobile/                       # Expo / React Native scaffold
 │       ├── App.tsx
 │       └── src/screens/              # AuthScreen, HomeScreen, RoomScreen
@@ -370,7 +415,7 @@ This starts the API (`nodemon`, port **8002**) and the web app (Vite, port **517
 ### 6. Verify
 
 - Open <http://localhost:8002/health>. It should return `{"status":"ok","ts":...}`.
-- Open <http://localhost:5173>. You should see the landing page with the 3D sculpture.
+- Open <http://localhost:5173>. You should see the landing page with the room preview.
 - <http://localhost:8002/ready> returns `503` until MongoDB is connected.
 
 ### Environment variables
@@ -411,7 +456,7 @@ This starts the API (`nodemon`, port **8002**) and the web app (Vite, port **517
    Verification OTP: 123456
    ```
 2. **Verify** the code at `/verify-email`, then sign in at `/login`.
-3. **Start or join** a meeting from `/home`, or open `/<room-code>` directly. `/@username` opens that user's personal room.
+3. **Start or join** a meeting from `/home`, or open `/<room-code>` directly. `/@username` opens that user's personal room. Open `/profile` from the avatar menu to change your name or handle, change your password or delete your account.
 4. **Lobby:** preview your camera and mic, pick devices, enter a name and join. The first person to join a room becomes host.
 5. **Share** the room code with the copy button in the meeting header.
 6. **In the meeting:**
@@ -426,7 +471,8 @@ This starts the API (`nodemon`, port **8002**) and the web app (Vite, port **517
 | Participants panel | `P` | Everyone |
 | Leave confirmation | `Esc` | Everyone |
 | Captions, reactions, view mode, settings | – | Everyone |
-| Record, lock, mute all, waiting room | – | Host and co-host |
+| Record (local), lock, mute all, waiting room on/off | – | Host and co-host |
+| End for everyone | – | Host (from the Leave button) |
 | Allow to speak, Audience, Co-host, Transfer host | – | From the participants panel (co-host changes are host only) |
 
 ---
@@ -445,7 +491,11 @@ Base URL: `http://localhost:8002`. All bodies are JSON.
 | POST | `/login` | – (rate-limited) | `email` or `username`, `password` | `accessToken`, `refreshToken`, `user` (`403` if not verified) |
 | POST | `/refresh` | – (30 per 15 min) | `refreshToken` | New `accessToken` + `refreshToken` (rotated) |
 | POST | `/logout` | – | `refreshToken` (optional) | Revokes the refresh token |
-| GET | `/me` | Bearer access token | – | `user` |
+| GET | `/me` | Bearer access token | – | `user` (`id`, `name`, `email`, `username`, `publicCallId`, `isEmailVerified`, `createdAt`) |
+| PATCH | `/me` | Bearer access token | `name` and/or `username` (3 to 30 lowercase letters, digits or hyphens) | Updated `user`. `409` if the handle is taken or reserved. |
+| POST | `/me/password` | Bearer access token (rate-limited) | `currentPassword`, `newPassword` | `200`. Other sessions are signed out. |
+| POST | `/me/logout-all` | Bearer access token | – | Revokes every refresh token |
+| DELETE | `/me` | Bearer access token (rate-limited) | `password` | Deletes the account and its data |
 | POST | `/add_to_activity` | Bearer access token | `meeting_code` or `meetingCode` | `201` |
 | GET / POST | `/get_all_activity` | Bearer access token | – | Meeting history |
 | DELETE / POST | `/delete_activity` and `/delete_activity/:id` | Bearer access token | – | Deletes one entry |
@@ -456,7 +506,7 @@ Base URL: `http://localhost:8002`. All bodies are JSON.
 
 | Method | Path | Auth | Body | Response |
 | --- | --- | --- | --- | --- |
-| POST | `/token` | Optional Bearer access token | `roomName`, `name`, `avatar` (client `identity` and `roomAdmin` are ignored) | `token`, `url`, `identity`, `role`, `isHost`, `isWaiting`, `isLocked`, `isRecording`. `403` with `ROOM_EXPIRED`, `ROOM_LOCKED` or `ROOM_FULL`. |
+| POST | `/token` | Optional Bearer access token | `roomName`, `name`, `avatar`, `guestKey` (guests only; client `identity` and `roomAdmin` are ignored) | `token`, `url`, `identity`, `role`, `isHost`, `isWaiting`, `isLocked`, `isRecording`. `403` with `ROOM_EXPIRED`, `ROOM_LOCKED` or `ROOM_FULL`. |
 | POST | `/webhook` | LiveKit signature (enforced in production) | LiveKit event (`application/webhook+json`) | Updates room status and `participantCount` |
 
 ### Rooms: `/api/v1/rooms/:roomId`
@@ -467,8 +517,9 @@ Base URL: `http://localhost:8002`. All bodies are JSON.
 | --- | --- | --- | --- | --- |
 | GET | `/messages` | – | Query `limit` (max 100), `before` | Chat history, oldest first |
 | GET | `/state` | – | – | Lock, waiting room, recording, creator and breakout state |
-| POST | `/moderation` | LiveKit token, host or co-host | `action` (`mute-all`, `mute-individual`, `remove-participant`, `lock-room`, `unlock-room`, `transfer-host`, `toggle-waiting-room`), `targetIdentity` | Broadcasts `room-moderation`. `transfer-host` is host only. |
+| POST | `/moderation` | LiveKit token, host or co-host | `action` (`mute-all`, `mute-individual`, `remove-participant`, `lock-room`, `unlock-room`, `transfer-host`, `toggle-waiting-room`), `targetIdentity` | Broadcasts `room-moderation`. `transfer-host` is host only (the old host becomes co-host). `remove-participant` also kicks on the SFU. |
 | POST | `/participants/:identity/role` | LiveKit token, host or co-host | `role` (`speaker`, `attendee`, `cohost`) | `{ identity, role, live }`. Co-host changes are host only. |
+| POST | `/end` | LiveKit token, host only | – | Emits `room-ended` and closes the LiveKit room |
 | POST | `/recording/start` and `/recording/stop` | LiveKit token, host or co-host | – | Recording state and `recording-status` broadcast |
 | POST | `/breakout/create` | LiveKit token, host or co-host | `rooms: [{ name, participants }]` | `breakout-broadcast` |
 | POST | `/breakout/close` | LiveKit token, host or co-host | – | `breakout-broadcast` |
@@ -479,6 +530,8 @@ Base URL: `http://localhost:8002`. All bodies are JSON.
 | Method | Path | Response |
 | --- | --- | --- |
 | GET | `/health` | `200 { status: "ok" }` |
+| GET | `/health/probe?bytes=N` | `N` bytes of filler (capped at 256 KB). The web client times it to measure download speed. |
+| POST | `/health/probe` | `application/octet-stream` body up to 256 KB. Used to measure upload speed. |
 | GET | `/ready` | `200` or `503` with MongoDB, Redis and LiveKit checks |
 
 ### Socket.IO events
@@ -500,6 +553,7 @@ Base URL: `http://localhost:8002`. All bodies are JSON.
 | `waiting-room-join` | client to server | `{ roomId, identity, name }` |
 | `waiting-room-request` | server to room | `{ identity, name, socketId, roomId }` |
 | `waiting-room-decision` / `waiting-room-response` | host to server / server to guest | `{ approved, roomId, targetIdentity }` |
+| `room-ended` | server to room (REST only) | `{ roomId }` when the host ends the meeting |
 | `room-moderation` | server to room (REST only) | `{ action, targetIdentity, callerIdentity, role }` |
 | `recording-status` | server to room | `{ isRecording, recordingId }` |
 | `breakout-broadcast` | server to room | `{ action, breakoutRooms }` |
@@ -520,11 +574,13 @@ npm run build     # Production build of apps/web to apps/web/dist
 | `apps/api/src/__tests__/backend_hardening.test.js` | zod validators, `/health`, `/ready`, error handlers |
 | `apps/api/src/__tests__/livekit_sfu.test.js` | Token grants, webhook signatures, `ROOM_EXPIRED`, message history |
 | `apps/api/src/__tests__/phase6_features.test.js` | Room state, moderation, recording, breakout, upload, personal rooms, locked rooms |
+| `apps/api/src/__tests__/call_lifecycle.test.js` | Guest keys, end meeting, transfer host, SFU kick, room reopen, personal rooms, profile API |
 | `apps/api/src/__tests__/roles.test.js` | Role grants, threshold, `ROOM_FULL`, promote and demote, co-host rules, webhook parsing |
-| `apps/web/src/pages/__tests__/*` | Auth page, history page, VideoMeet layout, media lifecycle, tiles, screen share, role controls |
+| `apps/web/src/pages/__tests__/*` | Auth page, profile page, history page, VideoMeet stage (join, end for everyone, mute all, transfer host, waiting room), layout, media lifecycle, tiles, screen share |
+| `apps/web/src/utils/__tests__/PublicOnly.test.jsx` | Signed-in redirect from public pages |
 | `apps/web/src/contexts/__tests__/*` | AuthContext, ThemeContext |
 | `apps/web/src/components/__tests__/NetworkStatusBadge.test.jsx` | Reconnecting state |
-| `apps/web/src/hooks/__tests__/useNetworkDiagnostics.test.js` | Quality metrics |
+| `apps/web/src/hooks/__tests__/useNetworkDiagnostics.test.js` | Quality metrics, real latency, loss and throughput probing |
 | `apps/web/src/utils/__tests__/*` | Room code helpers, audio context safety, shared LiveKit options |
 
 There is no CI pipeline yet.
@@ -557,6 +613,9 @@ The repository has no deployment scripts. The code shows these production requir
 | Video fails on some networks | Configure TURN, because WebRTC cannot cross restrictive NATs without a relay. |
 | Promote or demote returns `live: false` | `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` don't match `livekit.yaml`, or LiveKit isn't running. |
 | Room status never changes | The `livekit.yaml` webhook URL must point to the API's real port. |
+| White screen on `localhost:5173` | Stop Vite, run `rm -rf node_modules/.vite`, start it with `npm run dev -- --force`, then hard refresh (Ctrl+Shift+R). Check the browser console and the Vite terminal for errors. |
+| Network panel shows 0 Mbps or "Poor" | The API is not running or not reachable from the browser. Restart the API so `/health/probe` exists, and check `VITE_API_URL` and `CLIENT_ORIGINS`. |
+| Recording asks which screen to share | That is expected. Pick the call tab and tick "Share tab audio" so everyone's audio is recorded. |
 | Root `npm install` fails with `notarget @livekit/react-native-webrtc` | Apply the version bump in step 4. |
 
 ---
@@ -567,8 +626,11 @@ The repository has no deployment scripts. The code shows these production requir
 - [ ] Socket.IO room state in Redis, per-socket rate limits, reaction batching (Phase 4)
 - [ ] Production `livekit.yaml` and Compose: env-based keys, TLS, built-in TURN, `egress.example.yaml` (Phase 5)
 - [ ] Staged load tests at 25 to 300 participants (Phase 6)
-- [ ] Real recording through LiveKit Egress
-- [ ] Server-side kick with LiveKit `removeParticipant`
+- [ ] Server-side recording through LiveKit Egress (local recording works today)
+- [ ] Breakout rooms UI (server routes exist)
+- [ ] Persist chat attachments (they are sent inline and not stored)
+- [ ] Remove the unused `components/ui/ThemeToggle.*` files
+- [ ] A full two-browser end-to-end test against a live LiveKit server
 - [ ] Verify the Socket.IO handshake token
 - [ ] Commit the mobile `@livekit/react-native-webrtc` bump and test the Expo build
 - [ ] CI pipeline running `npm test` and `npm run build`
