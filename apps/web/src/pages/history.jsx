@@ -3,8 +3,8 @@ import { AuthContext } from "../contexts/AuthContext";
 import { useNavigate, Link } from "react-router-dom";
 import withAuth from "../utils/withAuth";
 import styles from "../styles/history.module.css";
-import ThemeToggle from "../components/ui/ThemeToggle";
 import Skeleton from "../components/ui/Skeleton";
+import SangamLogo from "../components/SangamLogo";
 
 // SVG Icons
 const ArrowLeftIcon = () => (
@@ -39,8 +39,8 @@ const ActiveSparkline = () => (
   <svg viewBox="0 0 74 24" className={styles.sparklineSvg} fill="none">
     <defs>
       <linearGradient id="activeSparkGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#FF7A59" stopOpacity="0.45" />
-        <stop offset="100%" stopColor="#FF7A59" stopOpacity="0.0" />
+        <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.45" />
+        <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.0" />
       </linearGradient>
     </defs>
     <path
@@ -49,7 +49,7 @@ const ActiveSparkline = () => (
     />
     <path
       d="M 2 16 Q 14 2, 22 10 T 44 6 T 60 12 T 72 16"
-      stroke="#FF7A59"
+      stroke="var(--accent)"
       strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -62,9 +62,9 @@ const PerspectiveOverviewChart = () => (
   <svg viewBox="0 0 280 90" className={styles.chartSvg} preserveAspectRatio="none">
     <defs>
       <linearGradient id="chartAreaGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#FF7A59" stopOpacity="0.38" />
-        <stop offset="60%" stopColor="#FF7A59" stopOpacity="0.12" />
-        <stop offset="100%" stopColor="#FF7A59" stopOpacity="0.0" />
+        <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.38" />
+        <stop offset="60%" stopColor="var(--accent)" stopOpacity="0.12" />
+        <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.0" />
       </linearGradient>
     </defs>
 
@@ -97,7 +97,7 @@ const PerspectiveOverviewChart = () => (
     {/* Top Glowing Wave Stroke */}
     <path
       d="M 12 66 C 24 66, 32 48, 48 48 C 64 48, 72 20, 92 20 C 112 20, 120 40, 138 40 C 154 40, 162 26, 178 26 C 194 26, 204 46, 220 46 C 236 46, 246 22, 260 22 C 268 22, 274 44, 278 48"
-      stroke="#FF7A59"
+      stroke="var(--accent)"
       strokeWidth="1.8"
       fill="none"
       strokeLinecap="round"
@@ -119,7 +119,7 @@ const DEFAULT_SAMPLE_MEETS = [
     p2pCount: 5,
     avatars: [
       { text: "AS", bg: "#4A5568" },
-      { text: "PR", bg: "#DD6B20" },
+      { text: "PR", bg: "#8A6020" },
       { text: "+3", bg: "#2D3748" },
     ],
   },
@@ -135,7 +135,7 @@ const DEFAULT_SAMPLE_MEETS = [
     avatars: [
       { text: "AV", bg: "#3182CE" },
       { text: "MK", bg: "#4A5568" },
-      { text: "PR", bg: "#DD6B20" },
+      { text: "PR", bg: "#8A6020" },
     ],
   },
   {
@@ -149,7 +149,7 @@ const DEFAULT_SAMPLE_MEETS = [
     p2pCount: null,
     avatars: [
       { text: "AS", bg: "#4A5568" },
-      { text: "PR", bg: "#DD6B20" },
+      { text: "PR", bg: "#8A6020" },
       { text: "+3", bg: "#2D3748" },
     ],
   },
@@ -202,7 +202,7 @@ function HistoryComponent() {
             p2pCount: isFirst ? 5 : null,
             avatars: [
               { text: "AS", bg: "#4A5568" },
-              { text: "PR", bg: "#DD6B20" },
+              { text: "PR", bg: "#8A6020" },
               { text: "+3", bg: "#2D3748" },
             ],
           };
@@ -282,20 +282,12 @@ function HistoryComponent() {
       {/* 2. Top Navigation Bar */}
       <header className={styles.navbar}>
         <Link to="/home" className={styles.navLeft} title="Sangam Connect Home">
-          <img
-            src="/assets/branding/sangam-icon.png"
-            alt="Sangam Connect Logo"
-            className={styles.brandLogo}
-          />
-          <div className={styles.brandTextGroup}>
-            <span className={styles.brandTitle}>Sangam Connect</span>
+          <SangamLogo size={38}>
             <span className={styles.brandTagline}>MEETING HISTORY</span>
-          </div>
+          </SangamLogo>
         </Link>
 
         <div className={styles.navRight}>
-          <ThemeToggle />
-
           <div className={styles.userBadge}>
             <div className={styles.userAvatarCircle}>{getUserInitials()}</div>
             <div className={styles.userInfo}>
@@ -315,7 +307,7 @@ function HistoryComponent() {
       </header>
 
       {/* 3. Centered Page Header */}
-      <div className={styles.pageHeader}>
+      <div className={`${styles.pageHeader} sgm-page`}>
         <div className={styles.headerTitleRow}>
           <Link to="/home" className={styles.backCircleBtn} aria-label="Back to Dashboard" title="Back to Dashboard">
             <ArrowLeftIcon />
@@ -342,7 +334,7 @@ function HistoryComponent() {
       </div>
 
       {/* 4. Main Two-Column Viewport Content */}
-      <main className={styles.mainLayout}>
+      <main className={`${styles.mainLayout} sgm-page`}>
         {/* Left Column: Search, Filter Tabs & Meeting Cards */}
         <section className={styles.leftColumn} aria-label="Meeting Records">
           {/* Controls: Search + Filter Pills */}
