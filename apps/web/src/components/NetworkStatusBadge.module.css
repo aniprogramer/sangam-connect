@@ -8,9 +8,9 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background: var(--bg-surface, #221E19);
-  border: 1px solid var(--border, #3A3329);
-  color: var(--text-primary, #F3EEE6);
+  background: var(--bg-surface, #16222F);
+  border: 1px solid var(--border, #2A3646);
+  color: var(--text-primary, #F1EBDD);
   padding: 5px 10px;
   border-radius: var(--radius-full, 9999px);
   font-size: 12px;
@@ -20,8 +20,8 @@
 }
 
 .badgeBtn:hover {
-  border-color: var(--border-strong, #4D4537);
-  background: var(--bg-elevated, #2C271F);
+  border-color: var(--border-strong, #3A4757);
+  background: var(--bg-elevated, #1B2632);
 }
 
 .statusDot {
@@ -66,13 +66,13 @@
   top: calc(100% + 8px);
   right: 0;
   width: 250px;
-  background: var(--bg-surface, #221E19);
-  border: 1px solid var(--border-strong, #4D4537);
+  background: var(--bg-surface, #16222F);
+  border: 1px solid var(--border-strong, #3A4757);
   border-radius: var(--radius-md, 12px);
   padding: 12px 14px;
   box-shadow: var(--shadow-md, 0 8px 24px rgba(0, 0, 0, 0.4));
   z-index: 100;
-  color: var(--text-primary, #F3EEE6);
+  color: var(--text-primary, #F1EBDD);
   font-size: 12px;
   animation: fadeIn 150ms ease;
 }
@@ -88,7 +88,7 @@
   justify-content: space-between;
   margin-bottom: 10px;
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--border, #3A3329);
+  border-bottom: 1px solid var(--border, #2A3646);
   font-weight: 600;
   font-size: 13px;
 }
@@ -107,5 +107,5 @@
 .metricValue {
   font-family: var(--font-mono, monospace);
   font-weight: 600;
-  color: var(--text-primary, #F3EEE6);
+  color: var(--text-primary, #F1EBDD);
 }
