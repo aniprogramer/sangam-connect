@@ -3,15 +3,13 @@ import { Link } from "react-router-dom";
 import styles from "./SpotlightNavbar.module.css";
 import { cn } from "../../lib/utils";
 import RadialGlowButton from "./RadialGlowButton";
-import ThemeToggle from "./ThemeToggle";
+import SangamLogo from "../SangamLogo";
 
 /**
  * SpotlightNavbar - Vengeance UI cursor-reactive navigation bar
  * Customized for Sangam Connect branding
  */
 export function SpotlightNavbar({
-  brandLogo = "/assets/branding/sangam-icon.png",
-  brandTitle = "Sangam Connect",
   tagline = "Where Voices Converge",
   links = [
     { label: "Features", href: "#features" },
@@ -48,15 +46,9 @@ export function SpotlightNavbar({
     <nav className={cn(styles.navbar, scrolled && styles.scrolled)}>
       {/* Brand logo & title */}
       <Link to="/" className={styles.brandLink}>
-        <img
-          src={brandLogo}
-          alt="Sangam Connect Logo"
-          className={styles.brandLogo}
-        />
-        <div className={styles.brandTextGroup}>
-          <span className={styles.brandTitle}>{brandTitle}</span>
+        <SangamLogo size={38}>
           <span className={styles.brandTagline}>{tagline}</span>
-        </div>
+        </SangamLogo>
       </Link>
 
       {/* Spotlight nav links group */}
@@ -76,7 +68,6 @@ export function SpotlightNavbar({
 
       {/* Action buttons */}
       <div className={styles.actionArea}>
-        <ThemeToggle />
         <Link
           to="/login"
           className={styles.navLink}
@@ -132,9 +123,6 @@ export function SpotlightNavbar({
           >
             Get Started
           </RadialGlowButton>
-          <div style={{ display: "flex", justifyContent: "center", padding: "8px 0" }}>
-            <ThemeToggle />
-          </div>
         </div>
       )}
     </nav>
