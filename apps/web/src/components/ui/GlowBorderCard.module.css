@@ -32,8 +32,8 @@
   background: conic-gradient(
     from 0deg,
     transparent 0deg 240deg,
-    var(--accent-soft, rgba(255, 122, 89, 0.15)) 280deg,
-    var(--accent, #FF7A59) 320deg,
+    var(--accent-soft, rgba(217, 165, 91, 0.15)) 280deg,
+    var(--accent, #D9A55B) 320deg,
     var(--idle, #F5C451) 345deg,
     transparent 360deg
   );
@@ -54,9 +54,9 @@
   z-index: 1;
   width: 100%;
   height: 100%;
-  background: var(--bg-surface, #221E19);
+  background: var(--bg-surface, #16222F);
   border-radius: inherit;
-  border: 1px solid var(--border, #3A3329);
+  border: 1px solid var(--border, #2A3646);
   padding: 24px;
   display: flex;
   flex-direction: column;
