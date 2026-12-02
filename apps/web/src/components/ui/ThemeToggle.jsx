@@ -1,4 +1,5 @@
 import React from "react";
+import { flushSync } from "react-dom";
 import { useTheme } from "../../contexts/ThemeContext";
 import styles from "./ThemeToggle.module.css";
 
@@ -26,10 +27,31 @@ export default function ThemeToggle({ className = "", style }) {
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
 
+  // The new theme grows as a circle out of the button. Plain swap without View Transitions.
+  const handleClick = (event) => {
+    if (!document.startViewTransition || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      toggleTheme();
+      return;
+    }
+    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+    const x = left + width / 2;
+    const y = top + height / 2;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+
+    document.startViewTransition(() => flushSync(toggleTheme)).ready.then(
+      () =>
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          { duration: 550, easing: "cubic-bezier(0.77, 0, 0.175, 1)", pseudoElement: "::view-transition-new(root)" }
+        ),
+      () => {} // skipped by a newer click: the theme is already applied
+    );
+  };
+
   return (
     <button
       type="button"
-      onClick={toggleTheme}
+      onClick={handleClick}
       aria-label={`Switch to ${isDark ? "light" : "dark"} theme`}
       aria-pressed={!isDark}
       title={`Switch to ${isDark ? "light" : "dark"} theme`}
