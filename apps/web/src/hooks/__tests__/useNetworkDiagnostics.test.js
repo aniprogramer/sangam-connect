@@ -124,3 +124,44 @@ describe("useNetworkDiagnostics hook", () => {
     clearIntervalSpy.mockRestore();
   });
 });
+
+describe("useNetworkDiagnostics idle probing", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+    delete global.fetch;
+  });
+
+  test("measures rtt, loss and throughput from timed requests to the server", async () => {
+    jest.useFakeTimers();
+    let t = 0;
+    jest.spyOn(performance, "now").mockImplementation(() => t);
+    let n = 0;
+    global.fetch = jest.fn(async (url, init) => {
+      const isPing = String(url).endsWith("bytes=0");
+      n += 1;
+      if (isPing && n === 4) throw new Error("dropped"); // second ping fails
+      t += isPing ? 40 : 240;
+      return { ok: true, arrayBuffer: async () => new ArrayBuffer(0) };
+    });
+
+    const { result } = renderHook(() => useNetworkDiagnostics(null, { pollIntervalMs: 1000 }));
+    await act(async () => { await jest.advanceTimersByTimeAsync(10); });
+    expect(result.current.rtt).toBe(40);
+    expect(result.current.bitrateDown).toBeGreaterThan(0);
+    expect(result.current.bitrateUp).toBeGreaterThan(0);
+    expect(result.current.packetLoss).toBe(0);
+
+    await act(async () => { await jest.advanceTimersByTimeAsync(1000); });
+    expect(result.current.packetLoss).toBe(50);
+  });
+
+  test("reports Poor when the server is unreachable", async () => {
+    jest.useFakeTimers();
+    global.fetch = jest.fn().mockRejectedValue(new Error("down"));
+    const { result } = renderHook(() => useNetworkDiagnostics(null, { pollIntervalMs: 1000 }));
+    await act(async () => { await jest.advanceTimersByTimeAsync(10); });
+    expect(result.current.quality).toBe("Poor");
+    expect(result.current.packetLoss).toBe(100);
+  });
+});
