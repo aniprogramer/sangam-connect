@@ -44,10 +44,7 @@ const mockAuthContext = {
   pendingVerifyEmail: "",
 };
 
-function renderAuth(initialTheme = "light") {
-  localStorage.setItem("sangam_theme", initialTheme);
-  document.documentElement.setAttribute("data-theme", initialTheme);
-
+function renderAuth() {
   return render(
     <ThemeProvider>
       <AuthContext.Provider value={mockAuthContext}>
@@ -63,65 +60,42 @@ describe("Authentication Page Theme & Interaction", () => {
     jest.clearAllMocks();
   });
 
-  test("renders in light theme with light hero illustration and avatars", () => {
-    renderAuth("light");
+  test("renders the centered studio card and widgets", () => {
+    renderAuth();
 
-    // Eyebrow and headlines
-    expect(screen.getByText(/VIDEO • VOICE • COMMUNITY/i)).toBeInTheDocument();
-    expect(screen.getByText(/Where Voices/i)).toBeInTheDocument();
-    expect(screen.getByText(/Converge/i)).toBeInTheDocument();
-
-    // Check center illustration has light asset
-    const heroImg = screen.getByAltText("Interactive Video Conference Visual");
-    expect(heroImg).toHaveAttribute("src", "/assets/hero_illustration_light.png");
-
-    // Check avatars has light asset
-    const avatarsImg = screen.getByAltText("Community participants");
-    expect(avatarsImg).toHaveAttribute("src", "/assets/avatars_light.png");
-  });
-
-  test("renders in dark theme with dark hero illustration and avatars", () => {
-    renderAuth("dark");
-
-    const heroImg = screen.getByAltText("Interactive Video Conference Visual");
-    expect(heroImg).toHaveAttribute("src", "/assets/hero_illustration_transparent.png");
-
-    const avatarsImg = screen.getByAltText("Community participants");
-    expect(avatarsImg).toHaveAttribute("src", "/assets/avatars_stack_transparent.png");
+    expect(screen.getByRole("heading", { name: /Create your account/i })).toBeInTheDocument();
+    expect(screen.queryByText("TLS 1.3")).not.toBeInTheDocument();
+    expect(screen.getByText("Edge Routing")).toBeInTheDocument();
+    expect(screen.getByText("Active Stage")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Free 25m Call/i })).toBeInTheDocument();
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
   });
 
   test("switches between Sign In and Create Account modes", () => {
-    renderAuth("light");
+    renderAuth();
 
-    // Click Sign In tab
-    const signInTab = screen.getByRole("tab", { name: /Sign In/i });
-    fireEvent.click(signInTab);
-
-    // Verify Sign In view elements
-    expect(screen.getByText("Welcome Back")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /Sign In/i }));
+    expect(screen.getByRole("heading", { name: /Welcome Back/i })).toBeInTheDocument();
     expect(screen.getByText(/Keep me signed in/i)).toBeInTheDocument();
-    expect(screen.getByText(/Forgot password\?/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Sign In/i })).toBeInTheDocument();
 
-    // Click Create Account tab
-    const createTab = screen.getByRole("tab", { name: /Create Account/i });
-    fireEvent.click(createTab);
-
-    // Verify Create Account view elements
-    expect(screen.getByText("Create your account")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /Create Account/i }));
+    expect(screen.getByRole("heading", { name: /Create your account/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Full Name/i)).toBeInTheDocument();
   });
 
-  test("toggles theme when ThemeToggle is clicked", () => {
-    renderAuth("light");
+  test("submits credentials to handleLogin", () => {
+    renderAuth();
 
-    const toggleBtn = screen.getByLabelText(/Switch to dark theme/i);
-    expect(toggleBtn).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /Sign In/i }));
+    fireEvent.change(screen.getByLabelText("Email Address"), { target: { value: "user@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret123" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Sign In$/ }));
+    expect(mockAuthContext.handleLogin).toHaveBeenCalledWith("user@example.com", "secret123");
+  });
 
-    fireEvent.click(toggleBtn);
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-
-    const heroImg = screen.getByAltText("Interactive Video Conference Visual");
-    expect(heroImg).toHaveAttribute("src", "/assets/hero_illustration_transparent.png");
+  test("has no theme switcher", () => {
+    renderAuth();
+    expect(screen.queryByLabelText(/Switch to (dark|light) theme/i)).toBeNull();
   });
 });
