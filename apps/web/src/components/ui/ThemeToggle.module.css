@@ -5,9 +5,9 @@
   width: 38px;
   height: 38px;
   border-radius: var(--radius-full, 9999px);
-  background: var(--bg-surface, #221E19);
-  border: 1px solid var(--border, #3A3329);
-  color: var(--text-primary, #F3EEE6);
+  background: var(--bg-surface, #16222F);
+  border: 1px solid var(--border, #2A3646);
+  color: var(--text-primary, #F1EBDD);
   cursor: pointer;
   transition: all var(--transition-fast, 150ms ease);
   box-shadow: var(--shadow-sm);
@@ -16,8 +16,8 @@
 }
 
 .themeToggleBtn:hover {
-  background: var(--bg-elevated, #2C271F);
-  border-color: var(--border-strong, #4D4537);
+  background: var(--bg-elevated, #1B2632);
+  border-color: var(--border-strong, #3A4757);
   transform: translateY(-1px);
   box-shadow: var(--shadow-md);
 }
@@ -27,7 +27,7 @@
 }
 
 .themeToggleBtn:focus-visible {
-  outline: 2px solid var(--accent, #FF7A59);
+  outline: 2px solid var(--accent, #D9A55B);
   outline-offset: 2px;
 }
 
@@ -45,13 +45,13 @@
 :global([data-theme="light"]) .themeToggleBtn {
   background: #FCF4ED;
   border: 1px solid rgba(220, 110, 70, 0.28);
-  color: #C25028;
+  color: #93672F;
   box-shadow: 0 2px 8px rgba(220, 110, 70, 0.08);
 }
 
 :global([data-theme="light"]) .themeToggleBtn:hover {
   background: #F8ECE1;
-  border-color: #D9502F;
-  color: #B53F1C;
+  border-color: #B07F3C;
+  color: #7D5626;
   box-shadow: 0 4px 14px rgba(220, 110, 70, 0.16);
 }
