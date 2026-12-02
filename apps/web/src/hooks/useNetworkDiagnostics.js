@@ -1,4 +1,37 @@
 import { useState, useEffect, useRef } from "react";
+import SERVER_URL from "../environment";
+
+const PROBE_URL = `${SERVER_URL}/health/probe`;
+const PING_TIMEOUT_MS = 4000;
+const WINDOW = 10; // pings kept for RTT, jitter and loss
+const SPEED_EVERY_MS = 10000;
+const DOWN_BYTES = 192 * 1024;
+const UP_BYTES = 96 * 1024;
+
+const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+
+/** Times one request to the API. Resolves to milliseconds, or null on failure/timeout. */
+async function timedFetch(url, init) {
+  if (typeof fetch !== "function") return null;
+  const ctl = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), PING_TIMEOUT_MS) : null;
+  const start = now();
+  try {
+    const res = await fetch(url, { cache: "no-store", ...init, signal: ctl?.signal });
+    if (!res.ok) return null;
+    await res.arrayBuffer();
+    return now() - start;
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+const kbps = (bytes, ms) => (ms > 0 ? Math.round((bytes * 8) / ms) : 0);
+
+/** kbps to a display string. */
+export const formatMbps = (value) => `${((value || 0) / 1000).toFixed(1)} Mbps`;
 
 /**
  * useNetworkDiagnostics
@@ -17,7 +50,7 @@ export function useNetworkDiagnostics(connectionsRef = null, { pollIntervalMs = 
     bitrateDown: 0, // kbps
     bitrateUp: 0, // kbps
     isOnline: typeof navigator !== "undefined" ? navigator.onLine : true,
-    effectiveType: "4g",
+    effectiveType: "",
     activePeersCount: 0,
   });
 
@@ -28,6 +61,8 @@ export function useNetworkDiagnostics(connectionsRef = null, { pollIntervalMs = 
     packetsReceived: 0,
     packetsLost: 0,
   });
+
+  const probeRef = useRef({ pings: [], lastSpeedAt: 0, down: 0, up: 0 });
 
   useEffect(() => {
     let isMounted = true;
@@ -55,7 +90,7 @@ export function useNetworkDiagnostics(connectionsRef = null, { pollIntervalMs = 
         navigator.connection ||
         navigator.mozConnection ||
         navigator.webkitConnection;
-      const effectiveType = connInfo?.effectiveType || "4g";
+      const effectiveType = connInfo?.effectiveType || "";
 
       const pcs = connectionsRef?.current
         ? Object.values(connectionsRef.current).filter(
@@ -63,27 +98,56 @@ export function useNetworkDiagnostics(connectionsRef = null, { pollIntervalMs = 
           )
         : [];
 
-      // Idle / Dashboard mode (no active WebRTC peer connections)
+      // Idle / dashboard mode (no peer connections): measure the path to our own server.
       if (pcs.length === 0) {
-        const estRtt = connInfo?.rtt || 25;
-        const downlink = connInfo?.downlink || 10;
-        let quality = "Good";
-        if (estRtt > 300 || downlink < 1) quality = "Poor";
-        else if (estRtt > 150 || downlink < 3) quality = "Degraded";
+        const rtt = await timedFetch(`${PROBE_URL}?bytes=0`);
+        if (!isMounted) return;
+        const probe = probeRef.current;
+        probe.pings.push(rtt);
+        if (probe.pings.length > WINDOW) probe.pings.shift();
 
-        if (isMounted) {
-          setMetrics({
-            quality,
-            rtt: estRtt,
-            packetLoss: 0,
-            jitter: 0,
-            bitrateDown: Math.round(downlink * 1000),
-            bitrateUp: Math.round((downlink / 2) * 1000),
-            isOnline: true,
-            effectiveType,
-            activePeersCount: 0,
-          });
+        // Throughput: only every SPEED_EVERY_MS, and only when the ping worked.
+        if (rtt !== null && Date.now() - probe.lastSpeedAt >= SPEED_EVERY_MS) {
+          probe.lastSpeedAt = Date.now();
+          const [downMs, upMs] = await Promise.all([
+            timedFetch(`${PROBE_URL}?bytes=${DOWN_BYTES}`),
+            timedFetch(PROBE_URL, {
+              method: "POST",
+              headers: { "Content-Type": "application/octet-stream" },
+              body: new Uint8Array(UP_BYTES),
+            }),
+          ]);
+          if (!isMounted) return;
+          // Remove one round trip so small payloads aren't dominated by latency.
+          if (downMs !== null) probe.down = kbps(DOWN_BYTES, Math.max(downMs - rtt, 1));
+          if (upMs !== null) probe.up = kbps(UP_BYTES, Math.max(upMs - rtt, 1));
         }
+
+        const ok = probe.pings.filter((v) => v !== null);
+        const avgRtt = ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : 0;
+        let jitter = 0;
+        if (ok.length > 1) {
+          let sum = 0;
+          for (let i = 1; i < ok.length; i++) sum += Math.abs(ok[i] - ok[i - 1]);
+          jitter = sum / (ok.length - 1);
+        }
+        const loss = ((probe.pings.length - ok.length) / probe.pings.length) * 100;
+
+        let quality = "Good";
+        if (ok.length === 0 || avgRtt > 300 || loss > 20) quality = "Poor";
+        else if (avgRtt > 150 || loss > 5 || jitter > 50) quality = "Degraded";
+
+        setMetrics({
+          quality,
+          rtt: Math.round(avgRtt),
+          packetLoss: Math.round(loss),
+          jitter: Math.round(jitter),
+          bitrateDown: probe.down,
+          bitrateUp: probe.up,
+          isOnline: true,
+          effectiveType,
+          activePeersCount: 0,
+        });
         return;
       }
 
@@ -184,8 +248,18 @@ export function useNetworkDiagnostics(connectionsRef = null, { pollIntervalMs = 
       }
     };
 
-    pollStats();
-    const intervalId = setInterval(pollStats, pollIntervalMs);
+    let polling = false; // never overlap slow probes
+    const tick = async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        await pollStats();
+      } finally {
+        polling = false;
+      }
+    };
+    tick();
+    const intervalId = setInterval(tick, pollIntervalMs);
 
     return () => {
       isMounted = false;
