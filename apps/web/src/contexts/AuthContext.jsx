@@ -149,8 +149,54 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const storeTokens = (accessToken, newRefreshToken) => {
+    localStorage.setItem("accessToken", accessToken);
+    localStorage.setItem("token", accessToken);
+    setAccessToken(accessToken);
+    setToken(accessToken);
+    if (newRefreshToken) {
+      localStorage.setItem("refreshToken", newRefreshToken);
+      setRefreshToken(newRefreshToken);
+    }
+  };
+
+  const clearLocalSession = () => {
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("token");
+    localStorage.removeItem("refreshToken");
+    setAccessToken(null);
+    setToken(null);
+    setRefreshToken(null);
+    setUser(null);
+  };
+
+  // ── Profile ──────────────────────────────────────────────────────────────
+  const updateProfile = async (changes) => {
+    const res = await client.patch("/me", changes);
+    setUser(res.data.user);
+    return res.data.user;
+  };
+
+  const changePassword = async (currentPassword, newPassword) => {
+    const res = await client.post("/me/password", { currentPassword, newPassword });
+    if (res.data?.accessToken) storeTokens(res.data.accessToken, res.data.refreshToken);
+    return res.data;
+  };
+
+  const logoutEverywhere = async () => {
+    await client.post("/me/logout-all");
+    clearLocalSession();
+    navigate("/login");
+  };
+
+  const deleteAccount = async (password) => {
+    await client.delete("/me", { data: { password } });
+    clearLocalSession();
+    navigate("/");
+  };
+
   // Amendment 10: Strip token from history payloads
-  const addToUserHistory = async (meetingCode) => {
+  const addToUserHistory = useCallback(async (meetingCode) => {
     try {
       const res = await client.post("/add_to_activity", {
         meeting_code: meetingCode,
@@ -160,9 +206,9 @@ export const AuthProvider = ({ children }) => {
       console.error("Error adding to activity history:", err);
       throw err;
     }
-  };
+  }, []);
 
-  const getHistoryOfUser = async () => {
+  const getHistoryOfUser = useCallback(async () => {
     try {
       const res = await client.get("/get_all_activity");
       return res.data;
@@ -170,7 +216,7 @@ export const AuthProvider = ({ children }) => {
       console.error("Error fetching user activity history:", err);
       throw err;
     }
-  };
+  }, []);
 
   const deleteUserHistoryItem = async (meetingId) => {
     try {
@@ -214,6 +260,10 @@ export const AuthProvider = ({ children }) => {
     getHistoryOfUser,
     deleteUserHistoryItem,
     clearAllUserHistory,
+    updateProfile,
+    changePassword,
+    logoutEverywhere,
+    deleteAccount,
   };
 
   return <AuthContext.Provider value={data}>{children}</AuthContext.Provider>;
