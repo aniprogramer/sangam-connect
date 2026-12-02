@@ -1,9 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
-import CloseIcon from "@mui/icons-material/Close";
-import VideocamIcon from "@mui/icons-material/Videocam";
-import MicIcon from "@mui/icons-material/Mic";
-import VolumeUpIcon from "@mui/icons-material/VolumeUp";
-import styles from "../styles/videoComponent.module.css";
+import { Sliders } from "lucide-react";
+import { Modal } from "./studio/ui";
+import { useStudioTheme } from "./studio/theme";
 import { safeCloseAudioContext, createSafeAudioContext } from "../utils/audioUtils";
 
 export default function DeviceSettingsModal({
@@ -15,6 +13,7 @@ export default function DeviceSettingsModal({
   onSelectMic,
   activeStream,
 }) {
+  const t = useStudioTheme();
   const [cameras, setCameras] = useState([]);
   const [microphones, setMicrophones] = useState([]);
   const [speakers, setSpeakers] = useState([]);
@@ -78,17 +77,6 @@ export default function DeviceSettingsModal({
       setDeviceError("Unable to enumerate devices: " + (err.message || "Unknown error"));
     }
   }, [selectedCamera, selectedMic, selectedSpeaker]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -285,193 +273,81 @@ export default function DeviceSettingsModal({
 
   if (!isOpen) return null;
 
+  const select = `w-full box-border px-3 py-2 rounded-xl border text-xs outline-none ${t.input}`;
+  const label = `block text-xs font-medium mb-1.5 ${t.muted}`;
+  const help = `m-0 mt-1.5 text-[11px] ${t.muted}`;
+  const options = (list, kind, empty) =>
+    list.length === 0 ? (
+      <option value="">{empty}</option>
+    ) : (
+      list.map((d, i) => (
+        <option key={d.deviceId || i} value={d.deviceId}>{d.label || `${kind} ${i + 1}`}</option>
+      ))
+    );
+
   return (
-    <div className={styles.modalOverlay} onClick={onClose} role="dialog" aria-modal="true">
-      <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
-        <div className={styles.modalHeader}>
-          <h2 className={styles.modalTitle}>Audio & Video Settings</h2>
-          <button type="button" className={styles.closeChatBtn} onClick={onClose} title="Close settings">
-            <CloseIcon fontSize="small" />
-          </button>
-        </div>
+    <div className="sgm-root contents">
+      <Modal title="Audio & Video Settings" icon={Sliders} onClose={onClose}>
+        {deviceError && <div role="alert" className={`rounded-xl border px-3 py-2 mb-3 text-xs ${t.accentSoft}`}>{deviceError}</div>}
 
-        {deviceError && (
-          <div className={styles.settingsAlert}>
-            <span>⚠️ {deviceError}</span>
-          </div>
-        )}
-
-        <div className={styles.modalBody}>
-          {/* Camera Selection */}
-          <div className={styles.settingsSection}>
-            <label className={styles.settingsLabel}>
-              <VideocamIcon style={{ fontSize: 18 }} />
-              <span>Camera</span>
-            </label>
-            <select
-              className={styles.settingsSelect}
-              value={selectedCamera}
-              onChange={(e) => setSelectedCamera(e.target.value)}
-            >
-              {cameras.length === 0 ? (
-                <option value="">No cameras detected</option>
-              ) : (
-                cameras.map((c, i) => (
-                  <option key={c.deviceId || i} value={c.deviceId}>
-                    {c.label || `Camera ${i + 1}`}
-                  </option>
-                ))
-              )}
+        <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+          <div>
+            <label htmlFor="device-camera" className={label}>Camera</label>
+            <select id="device-camera" className={select} value={selectedCamera} onChange={(e) => setSelectedCamera(e.target.value)}>
+              {options(cameras, "Camera", "No cameras detected")}
             </select>
+            <video ref={previewVideoRef} autoPlay playsInline muted aria-label="Camera preview" className="mt-2 w-full h-32 rounded-xl object-cover bg-black -scale-x-100" />
+          </div>
 
-            <div className={styles.settingsPreviewBox}>
-              <video
-                ref={previewVideoRef}
-                autoPlay
-                playsInline
-                muted
-                aria-label="Camera preview"
-                className={styles.settingsPreviewVideo}
-              />
+          <div>
+            <label htmlFor="device-mic" className={label}>Microphone</label>
+            <select id="device-mic" className={select} value={selectedMic} onChange={(e) => setSelectedMic(e.target.value)}>
+              {options(microphones, "Microphone", "No microphones detected")}
+            </select>
+            <div role="meter" aria-label="Input level" aria-valuenow={micLevel} aria-valuemin={0} aria-valuemax={100} className="mt-2 h-1.5 w-full rounded-full bg-black/20 overflow-hidden">
+              <div className="h-full bg-[#D9A55B]" style={{ width: `${micLevel}%` }} />
             </div>
           </div>
 
-          {/* Microphone Selection */}
-          <div className={styles.settingsSection}>
-            <label className={styles.settingsLabel}>
-              <MicIcon style={{ fontSize: 18 }} />
-              <span>Microphone</span>
-            </label>
-            <select
-              className={styles.settingsSelect}
-              value={selectedMic}
-              onChange={(e) => setSelectedMic(e.target.value)}
-            >
-              {microphones.length === 0 ? (
-                <option value="">No microphones detected</option>
-              ) : (
-                microphones.map((m, i) => (
-                  <option key={m.deviceId || i} value={m.deviceId}>
-                    {m.label || `Microphone ${i + 1}`}
-                  </option>
-                ))
-              )}
-            </select>
-
-            <div className={styles.levelMeterWrapper}>
-              <span className={styles.levelMeterText}>Input Level:</span>
-              <div className={styles.levelMeterTrack}>
-                <div
-                  className={styles.levelMeterFill}
-                  style={{
-                    width: `${micLevel}%`,
-                    background:
-                      micLevel > 75
-                        ? "var(--danger, #FF5C5C)"
-                        : micLevel > 40
-                        ? "var(--idle, #F5C451)"
-                        : "var(--speaking, #5FD39A)",
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Speaker Selection */}
-          <div className={styles.settingsSection}>
-            <label className={styles.settingsLabel}>
-              <VolumeUpIcon style={{ fontSize: 18 }} />
-              <span>Speaker / Audio Output</span>
-            </label>
+          <div>
+            <label htmlFor="device-speaker" className={label}>Speaker / Audio Output</label>
             {supportsSinkId ? (
-              <select
-                className={styles.settingsSelect}
-                value={selectedSpeaker}
-                onChange={(e) => setSelectedSpeaker(e.target.value)}
-              >
-                {speakers.length === 0 ? (
-                  <option value="">Default Output Device</option>
-                ) : (
-                  speakers.map((s, i) => (
-                    <option key={s.deviceId || i} value={s.deviceId}>
-                      {s.label || `Speaker ${i + 1}`}
-                    </option>
-                  ))
-                )}
+              <select id="device-speaker" className={select} value={selectedSpeaker} onChange={(e) => setSelectedSpeaker(e.target.value)}>
+                {options(speakers, "Speaker", "Default Output Device")}
               </select>
             ) : (
-              <p className={styles.settingsHelpText}>
-                Your browser uses the system default audio output.
-              </p>
+              <p className={help}>Your browser uses the system default audio output.</p>
             )}
-
-            <button
-              type="button"
-              className={styles.testSoundBtn}
-              onClick={playTestSpeaker}
-              disabled={isPlayingTestSound}
-            >
-              <VolumeUpIcon style={{ fontSize: 16 }} />
-              <span>{isPlayingTestSound ? "Playing Test Chime..." : "Test Audio Output"}</span>
+            <button type="button" onClick={playTestSpeaker} disabled={isPlayingTestSound} className={`mt-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${t.surface} ${t.hover}`}>
+              {isPlayingTestSound ? "Playing Test Chime..." : "Test Audio Output"}
             </button>
           </div>
 
-          {/* Background Effects */}
-          <div className={styles.settingsSection}>
-            <label className={styles.settingsLabel}>
-              <VideocamIcon style={{ fontSize: 18 }} />
-              <span>Visual Background Effects</span>
-            </label>
-            <select
-              className={styles.settingsSelect}
-              value={backgroundEffect}
-              onChange={(e) => setBackgroundEffect(e.target.value)}
-              aria-label="Visual Background Effects"
-            >
+          <div>
+            <label htmlFor="device-background" className={label}>Visual Background Effects</label>
+            <select id="device-background" className={select} value={backgroundEffect} onChange={(e) => setBackgroundEffect(e.target.value)} aria-label="Visual Background Effects">
               <option value="none">None (Standard Video)</option>
               <option value="blur">Background Blur</option>
               <option value="virtual-studio">Virtual Studio</option>
               <option value="virtual-office">Virtual Office</option>
             </select>
-            <p className={styles.settingsHelpText}>
-              Powered by LiveKit track processors and browser segmentation.
-            </p>
+            <p className={help}>Your choice is saved, but is not yet applied to video.</p>
           </div>
 
-          {/* Noise Suppression */}
-          <div className={styles.settingsSection}>
-            <label className={styles.settingsLabel}>
-              <MicIcon style={{ fontSize: 18 }} />
-              <span>Audio Noise Suppression</span>
+          <div>
+            <span className={label}>Audio Noise Suppression</span>
+            <label className="flex items-center gap-2 text-xs cursor-pointer">
+              <input type="checkbox" checked={noiseSuppression} onChange={(e) => setNoiseSuppression(e.target.checked)} className="w-4 h-4 m-0 accent-[#8A6020]" />
+              Prefer suppression (saved, not yet applied)
             </label>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginTop: "0.25rem" }}>
-              <input
-                type="checkbox"
-                id="noise-suppression-toggle"
-                checked={noiseSuppression}
-                onChange={(e) => setNoiseSuppression(e.target.checked)}
-                style={{ width: "16px", height: "16px", cursor: "pointer" }}
-              />
-              <label htmlFor="noise-suppression-toggle" style={{ cursor: "pointer", fontSize: "0.88rem" }}>
-                Enable AI Noise Cancellation (Krisp / WebRTC filter)
-              </label>
-            </div>
-            <p className={styles.settingsHelpText}>
-              Reduces background chatter, fan noise, and room echoes during calls.
-            </p>
           </div>
         </div>
 
-
-        <div className={styles.modalFooter}>
-          <button type="button" className={styles.cancelBtn} onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className={styles.saveBtn} onClick={handleApply}>
-            Save & Apply
-          </button>
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className={`px-4 py-2 rounded-xl border text-xs cursor-pointer ${t.surface} ${t.hover}`}>Cancel</button>
+          <button type="button" onClick={handleApply} className={`px-4 py-2 rounded-xl text-xs cursor-pointer ${t.accentBg}`}>Save & Apply</button>
         </div>
-      </div>
+      </Modal>
     </div>
   );
 }
