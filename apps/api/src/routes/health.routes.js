@@ -1,4 +1,4 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import httpStatus from "http-status";
 import mongoose from "mongoose";
 import Redis from "ioredis";
@@ -12,6 +12,29 @@ const router = Router();
 router.get("/health", (req, res) => {
   return res.status(httpStatus.OK).json({ status: "ok", ts: Date.now() });
 });
+
+const MAX_PROBE_BYTES = 256 * 1024;
+const PROBE_PAYLOAD = Buffer.alloc(MAX_PROBE_BYTES, 0x61);
+
+/**
+ * Network probe - the client times these to measure real download and upload throughput.
+ * GET returns ?bytes=N of filler (capped); POST swallows an octet-stream body (capped).
+ */
+router.get("/health/probe", (req, res) => {
+  const requested = Number.parseInt(req.query.bytes, 10);
+  const bytes = Number.isFinite(requested) ? Math.min(Math.max(requested, 0), MAX_PROBE_BYTES) : 0;
+  res.set({ "Cache-Control": "no-store", "Content-Type": "application/octet-stream" });
+  return res.status(httpStatus.OK).send(PROBE_PAYLOAD.subarray(0, bytes));
+});
+
+router.post(
+  "/health/probe",
+  express.raw({ type: "application/octet-stream", limit: MAX_PROBE_BYTES }),
+  (req, res) => {
+    res.set("Cache-Control", "no-store");
+    return res.status(httpStatus.OK).json({ received: Buffer.isBuffer(req.body) ? req.body.length : 0 });
+  }
+);
 
 /**
  * Readiness probe - Deep check confirming external dependencies (MongoDB, Redis, LiveKit).
