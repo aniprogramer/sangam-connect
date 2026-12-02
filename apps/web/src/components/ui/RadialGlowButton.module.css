@@ -19,7 +19,7 @@
   position: absolute;
   inset: -1px;
   border-radius: inherit;
-  background: radial-gradient(circle at var(--mouse-x, 50%) var(--mouse-y, 50%), var(--accent, #FF7A59) 0%, rgba(217, 80, 47, 0.4) 35%, transparent 70%);
+  background: radial-gradient(circle at var(--mouse-x, 50%) var(--mouse-y, 50%), var(--accent, #D9A55B) 0%, rgba(217, 80, 47, 0.4) 35%, transparent 70%);
   opacity: 0.65;
   filter: blur(8px);
   pointer-events: none;
@@ -45,7 +45,7 @@
   font-size: 14px;
   font-weight: 600;
   color: #FFFFFF;
-  background: linear-gradient(180deg, #FF7A59 0%, #D9502F 100%);
+  background: linear-gradient(180deg, #D9A55B 0%, #B07F3C 100%);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: inherit;
   cursor: pointer;
@@ -56,21 +56,21 @@
 }
 
 .buttonBase:hover {
-  background: linear-gradient(180deg, #FF8E71 0%, #E5521C 100%);
+  background: linear-gradient(180deg, #E4B676 0%, #C8924A 100%);
   box-shadow: 0 6px 24px rgba(217, 80, 47, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 
 .secondaryVariant .buttonBase {
   background: var(--bg-surface);
   backdrop-filter: blur(12px);
-  border: 1px solid var(--border-strong, #4D4537);
-  color: var(--text-primary, #F3EEE6);
+  border: 1px solid var(--border-strong, #3A4757);
+  color: var(--text-primary, #F1EBDD);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 .secondaryVariant .buttonBase:hover {
   background: var(--bg-card-hover);
-  border-color: var(--accent, #FF7A59);
+  border-color: var(--accent, #D9A55B);
   color: var(--text-primary);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4), 0 0 12px var(--accent-soft);
 }
