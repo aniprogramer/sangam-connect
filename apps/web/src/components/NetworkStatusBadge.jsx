@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import styles from "./NetworkStatusBadge.module.css";
-import useNetworkDiagnostics from "../hooks/useNetworkDiagnostics";
+import useNetworkDiagnostics, { formatMbps } from "../hooks/useNetworkDiagnostics";
 
 /**
  * NetworkStatusBadge
@@ -68,7 +68,7 @@ export function NetworkStatusBadge({ connectionsRef = null, connectionState }) {
             <span
               style={{
                 fontSize: "11px",
-                color: "var(--accent, #FF7A59)",
+                color: "var(--accent, #D9A55B)",
                 fontWeight: 700,
                 textTransform: "uppercase",
               }}
@@ -94,12 +94,12 @@ export function NetworkStatusBadge({ connectionsRef = null, connectionState }) {
 
           <div className={styles.metricRow}>
             <span className={styles.metricLabel}>Download:</span>
-            <span className={styles.metricValue}>{metrics.bitrateDown} kbps</span>
+            <span className={styles.metricValue}>{formatMbps(metrics.bitrateDown)}</span>
           </div>
 
           <div className={styles.metricRow}>
             <span className={styles.metricLabel}>Upload:</span>
-            <span className={styles.metricValue}>{metrics.bitrateUp} kbps</span>
+            <span className={styles.metricValue}>{formatMbps(metrics.bitrateUp)}</span>
           </div>
 
           <div className={styles.metricRow}>
@@ -109,7 +109,7 @@ export function NetworkStatusBadge({ connectionsRef = null, connectionState }) {
 
           <div className={styles.metricRow}>
             <span className={styles.metricLabel}>Network:</span>
-            <span className={styles.metricValue}>{metrics.effectiveType.toUpperCase()}</span>
+            <span className={styles.metricValue}>{metrics.effectiveType ? metrics.effectiveType.toUpperCase() : "—"}</span>
           </div>
         </div>
       )}
