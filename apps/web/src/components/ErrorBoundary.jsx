@@ -31,7 +31,7 @@ export class ErrorBoundary extends React.Component {
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: "var(--bg-canvas, #0c0b0a)",
-            color: "var(--text-primary, #f5f2eb)",
+            color: "var(--text-primary, #F1EBDD)",
             fontFamily: "var(--font-sans, system-ui, sans-serif)",
             padding: "2rem",
             textAlign: "center",
@@ -43,7 +43,7 @@ export class ErrorBoundary extends React.Component {
               padding: "2rem",
               borderRadius: "1rem",
               border: "1px solid var(--border-subtle, rgba(255, 255, 255, 0.1))",
-              backgroundColor: "var(--surface-primary, #14120f)",
+              backgroundColor: "var(--surface-primary, #0E1622)",
               boxShadow: "0 20px 40px rgba(0, 0, 0, 0.5)",
             }}
           >
@@ -52,7 +52,7 @@ export class ErrorBoundary extends React.Component {
                 fontSize: "1.5rem",
                 fontWeight: 700,
                 marginBottom: "0.75rem",
-                color: "var(--color-primary, #f59e0b)",
+                color: "var(--color-primary, #D9A55B)",
               }}
             >
               Something went wrong
@@ -60,7 +60,7 @@ export class ErrorBoundary extends React.Component {
             <p
               style={{
                 fontSize: "0.95rem",
-                color: "var(--text-secondary, #a8a29e)",
+                color: "var(--text-secondary, #8A94A3)",
                 marginBottom: "1.5rem",
                 lineHeight: 1.5,
               }}
@@ -76,7 +76,7 @@ export class ErrorBoundary extends React.Component {
                   padding: "0.625rem 1.25rem",
                   borderRadius: "0.5rem",
                   border: "none",
-                  backgroundColor: "var(--color-primary, #f59e0b)",
+                  backgroundColor: "var(--color-primary, #D9A55B)",
                   color: "#000",
                   fontWeight: 600,
                   fontSize: "0.875rem",
@@ -92,7 +92,7 @@ export class ErrorBoundary extends React.Component {
                   borderRadius: "0.5rem",
                   border: "1px solid var(--border-subtle, rgba(255, 255, 255, 0.2))",
                   backgroundColor: "transparent",
-                  color: "var(--text-primary, #f5f2eb)",
+                  color: "var(--text-primary, #F1EBDD)",
                   textDecoration: "none",
                   fontWeight: 500,
                   fontSize: "0.875rem",
