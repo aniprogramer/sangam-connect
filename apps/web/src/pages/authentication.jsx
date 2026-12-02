@@ -1,91 +1,41 @@
 import React, { useState, useContext, useRef, useEffect, useCallback } from "react";
-import { useLocation, useNavigate, Link } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Clock, Eye, EyeOff, Lock, Radio, Wifi } from "lucide-react";
 import { AuthContext } from "../contexts/AuthContext";
-import { useTheme } from "../contexts/ThemeContext";
-import styles from "../styles/auth.module.css";
-import ThemeToggle from "../components/ui/ThemeToggle";
+import SangamLogo from "../components/SangamLogo";
+import { createGuestSession } from "../lib/guestSession";
+import s from "../styles/auth.module.css";
 
-// SVG Icons
-const UserIcon = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-    <circle cx="12" cy="7" r="4" />
-  </svg>
+// Decorative preview only. These people never appear in a real call.
+const COLS = 12;
+const ROWS = [-104, 0, 104];
+const NAMES = ["AK", "JT", "SO", "MR", "LP", "DV", "NE", "RB", "IQ", "HW", "CM", "YS"];
+const WALL = ROWS.flatMap((y, r) =>
+  Array.from({ length: COLS }, (_, c) => {
+    const i = r * COLS + c;
+    return { key: i, y, angle: (360 / COLS) * c + r * 15, initials: NAMES[(c * 5 + r * 7) % 12], live: i % 5 === 0, host: i === 13 };
+  })
 );
+const METER = [40, 90, 60, 100, 30];
 
-const MailIcon = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect width="20" height="16" x="2" y="4" rx="2" />
-    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-  </svg>
-);
-
-const LockIcon = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-  </svg>
-);
-
-const EyeIcon = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-    <circle cx="12" cy="7" r="3" />
-  </svg>
-);
-
-const EyeOffIcon = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-    <line x1="1" y1="1" x2="23" y2="23" />
-  </svg>
-);
-
-const ArrowRightIcon = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-    <line x1="5" y1="12" x2="19" y2="12" />
-    <polyline points="12 5 19 12 12 19" />
-  </svg>
-);
-
-const CheckIcon = () => (
-  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="20 6 9 17 4 12" />
-  </svg>
-);
-
-const ChevronDownIcon = () => (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="6 9 12 15 18 9" />
-  </svg>
-);
-
-const CameraFeatureIcon = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="m22 8-6 4 6 4V8Z" />
-    <rect width="14" height="12" x="2" y="6" rx="2" ry="2" />
-  </svg>
-);
-
-const UsersFeatureIcon = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-  </svg>
-);
-
-const ShieldFeatureIcon = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    <path d="m9 12 2 2 4-4" />
-  </svg>
-);
+function Field({ id, label, secret, ...input }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className={s.field}>
+      <label htmlFor={id}>{label}</label>
+      <div className={s.inputWrap}>
+        <input id={id} required {...input} type={secret ? (show ? "text" : "password") : input.type || "text"} className={secret ? s.hasEye : undefined} />
+        {secret && (
+          <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"} className={s.eye}>
+            {show ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function Authentication() {
-  const { theme } = useTheme();
-  const isDark = theme === "dark";
 
   // Mode: 0 = LOGIN, 1 = REGISTER, 2 = VERIFY_EMAIL
   const [mode, setMode] = useState(1);
@@ -97,8 +47,6 @@ export default function Authentication() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   // OTP inputs (6 digits)
   const [otpDigits, setOtpDigits] = useState(["", "", "", "", "", ""]);
@@ -170,8 +118,6 @@ export default function Authentication() {
     setConfirmPassword("");
     setAcceptTerms(false);
     setOtpDigits(["", "", "", "", "", ""]);
-    setShowPassword(false);
-    setShowConfirmPassword(false);
   }, []);
 
   const handleModeSwitch = (newMode) => {
@@ -357,463 +303,199 @@ export default function Authentication() {
     }
   };
 
+  const submit = (label) => (
+    <button type="submit" disabled={isSubmitting} className={s.submit}>
+      <span>{label}</span>
+      <ArrowRight size={16} />
+    </button>
+  );
+  const heading = [
+    { before: "Welcome", accent: "Back", sub: "Sign in to rejoin your rooms." },
+    { before: "Create your", accent: "account", sub: "Set up your profile and your personal room." },
+    { before: "Verify your", accent: "email", sub: `Enter the 6-digit verification code sent to ${email || "your email"}.` },
+  ][mode];
+  const pitch = [
+    ["Back on", "stage."],
+    ["Your room", "awaits."],
+    ["One code", "away."],
+  ][mode];
+
   return (
-    <div className={styles.pageWrapper}>
-      {/* Background Lighting & Grid */}
-      <div className={styles.bgAtmosphere} aria-hidden="true">
-        <div className={styles.glowOrbTopRight} />
-        <div className={styles.glowOrbCenter} />
-        <div className={styles.glowOrbBottomLeft} />
-        <div className={styles.gridPattern} />
-      </div>
-
-      {/* Top Header / Branding Bar */}
-      <header className={styles.topHeader}>
-        <Link to="/" className={styles.brandLink} title="Sangam Connect Home">
-          <img
-            src="/assets/branding/sangam-logo.png"
-            alt="Sangam Connect"
-            className={styles.brandLogo}
-          />
-        </Link>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <ThemeToggle />
-          <div className={styles.langSelector} role="button" tabIndex={0} title="Language selector">
-            <span>EN</span>
-            <ChevronDownIcon />
-          </div>
+    <div className={`sgm-root ${s.page}`}>
+      {/* Left: 3D stage */}
+      <aside className={s.stage} aria-hidden="true">
+        <div className={s.stageTop}>
+          <SangamLogo size={32} />
         </div>
-      </header>
 
-      {/* Main Two-Column Viewport Content */}
-      <main className={styles.mainContent}>
-        {/* Left Section: Branding, Features & Center Visual */}
-        <div className={styles.leftSection}>
-          <div className={styles.leftTextCol}>
-            {/* Eyebrow Label */}
-            <div className={styles.eyebrowPill}>
-              <span className={styles.eyebrowDot} />
-              <span>VIDEO &bull; VOICE &bull; COMMUNITY</span>
-            </div>
-
-            {/* Headline */}
-            <h1 className={styles.headline}>
-              Where Voices
-              <span className={styles.headlineAccent}>Converge</span>
-            </h1>
-
-            {/* Subtitle */}
-            <p className={styles.subtext}>
-              A modern communication platform connecting people through low-latency video and meaningful conversations.
-            </p>
-
-            {/* Feature Rows */}
-            <div className={styles.featureList}>
-              <div className={styles.featureItem}>
-                <div className={styles.featureIconBox}>
-                  <CameraFeatureIcon />
-                </div>
-                <div className={styles.featureTextBox}>
-                  <div className={styles.featureTitle}>Crystal clear meetings</div>
-                  <p className={styles.featureDesc}>High quality, low data usage</p>
-                </div>
-              </div>
-
-              <div className={styles.featureItem}>
-                <div className={styles.featureIconBox}>
-                  <UsersFeatureIcon />
-                </div>
-                <div className={styles.featureTextBox}>
-                  <div className={styles.featureTitle}>Communities & Channels</div>
-                  <p className={styles.featureDesc}>Bring teams and friends together</p>
-                </div>
-              </div>
-
-              <div className={styles.featureItem}>
-                <div className={styles.featureIconBox}>
-                  <ShieldFeatureIcon />
-                </div>
-                <div className={styles.featureTextBox}>
-                  <div className={styles.featureTitle}>Secure and private</div>
-                  <p className={styles.featureDesc}>Your conversations, your control</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom Avatars & Tagline Row */}
-            <div className={styles.bottomMetaRow}>
-              <img
-                src={isDark ? "/assets/avatars_stack_transparent.png" : "/assets/avatars_light.png"}
-                alt="Community participants"
-                className={styles.avatarsImg}
-              />
-              <div className={styles.metaTextGroup}>
-                <div className={styles.metaLine1}>PEOPLE &bull; IDEAS &bull; CONVERSATIONS</div>
-                <div className={styles.metaLine2}>ALL IN ONE PLACE</div>
+        <div className={s.scene}>
+          <div className={s.floor} />
+          <div className={s.origin}>
+            <div className={s.wallTilt}>
+              <div className={s.wall}>
+                {WALL.map((tile) => (
+                  <div
+                    key={tile.key}
+                    className={`${s.tile} ${tile.host ? s.tileHost : ""}`}
+                    style={{ transform: `rotateY(${tile.angle}deg) translateZ(262px) translateY(${tile.y}px)` }}
+                  >
+                    <span className={`${s.dot} ${tile.live ? s.dotLive : ""}`} />
+                    <span className={s.initials}>{tile.initials}</span>
+                    {tile.live && (
+                      <span className={s.meter}>
+                        {METER.map((h, i) => <span key={i} style={{ height: `${h}%`, animationDelay: `${i * 0.12}s` }} />)}
+                      </span>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
           </div>
 
-          {/* Center Visual: Floating 3D Participant Tiles & Orbital Trails */}
-          <div className={styles.centerVisualCol} aria-hidden="true">
-            <img
-              src={isDark ? "/assets/hero_illustration_transparent.png" : "/assets/hero_illustration_light.png"}
-              alt="Interactive Video Conference Visual"
-              className={styles.heroVisualImg}
-            />
+          {/* Floating glass widgets: illustrative preview data only */}
+          <div className={`${s.widget} ${s.widgetA}`}>
+            <div className={s.widgetHead}>
+              <span><Wifi size={12} />Edge Routing</span>
+              <span>Preview</span>
+            </div>
+            <svg viewBox="0 0 160 34" className={s.spark} preserveAspectRatio="none">
+              <polyline points="0,24 14,20 28,22 42,14 56,18 70,10 84,16 98,12 112,20 126,8 140,14 160,11" />
+            </svg>
+            <div className={s.widgetFoot}>
+              <span><Lock size={11} />DTLS-SRTP</span>
+              <span>RTT 23 ms</span>
+            </div>
+          </div>
+          <div className={`${s.widget} ${s.widgetB}`}>
+            <div className={s.widgetHead}>
+              <span><Radio size={12} />Active Stage</span>
+              <span>Preview</span>
+            </div>
+            <div className={s.stageRow}>
+              <span>Daily Standup</span>
+              <span className={s.avatars}>
+                {["AS", "PN", "RK"].map((x) => <span key={x}>{x}</span>)}
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Right Section: Registration Card */}
-        <div className={styles.rightCardCol}>
-          <div className={styles.registerCard}>
-            {/* Heading & Subtitle */}
-            <h2 className={styles.cardHeading}>
-              {mode === 0 ? "Welcome Back" : mode === 1 ? "Create your account" : "Verify your email"}
-            </h2>
-            <p className={styles.cardSubtitle}>
-              {mode === 0 && "Sign in to access your meetings and community."}
-              {mode === 1 && "Join Sangam Connect to start and join instant meetings."}
-              {mode === 2 && `Enter the 6-digit verification code sent to ${email || "your email"}.`}
-            </p>
+        <div className={s.pitch}>
+          <h2 className={s.disp}>
+            {pitch[0]}<br /><span className={s.brass}>{pitch[1]}</span>
+          </h2>
+          <p>Video and voice rooms for up to 100 people, with chat, captions and host controls built in.</p>
+        </div>
+      </aside>
 
-            {/* Two-Option Segmented Control (Hidden during OTP verify) */}
-            {mode !== 2 && (
-              <div className={styles.segmentedControl} role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 0}
-                  className={`${styles.tabSegment} ${mode === 0 ? styles.tabSegmentActive : ""}`}
-                  onClick={() => handleModeSwitch(0)}
-                >
-                  Sign In
+      {/* Right: form */}
+      <main className={s.panel}>
+        <header className={s.panelTop}>
+          <button type="button" onClick={() => navigate("/")} className={s.back}>
+            <ArrowLeft size={14} />
+            Back to site
+          </button>
+        </header>
+
+        <div className={s.formWrap}>
+          <h1 className={s.title}>
+            {heading.before} <span className={s.brass}>{heading.accent}</span>
+          </h1>
+          <p className={s.sub}>{heading.sub}</p>
+
+          {mode !== 2 && (
+            <div role="tablist" className={s.tabs} data-mode={mode}>
+              <span className={s.tabThumb} aria-hidden="true" />
+              {[[0, "Sign In"], [1, "Create Account"]].map(([value, label]) => (
+                <button key={value} type="button" role="tab" aria-selected={mode === value} onClick={() => handleModeSwitch(value)} className={mode === value ? s.tabOn : undefined}>
+                  {label}
                 </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 1}
-                  className={`${styles.tabSegment} ${mode === 1 ? styles.tabSegmentActive : ""}`}
-                  onClick={() => handleModeSwitch(1)}
-                >
-                  Create Account
-                </button>
+              ))}
+            </div>
+          )}
+
+          {error && <div role="alert" className={s.alert}>{error}</div>}
+          {success && <div role="status" className={s.notice}>{success}</div>}
+
+          {mode === 1 && (
+            <form onSubmit={onSubmitRegister} noValidate className={s.form}>
+              <Field id="reg-name" label="Full Name" placeholder="Aniket Sharma" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+              <Field id="reg-email" label="Email Address" type="email" placeholder="you@company.com" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <div className={s.pair}>
+                <Field id="reg-password" label="Password" secret placeholder="Min. 6 characters" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                <Field id="reg-confirm" label="Confirm Password" secret placeholder="Re-enter" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
               </div>
-            )}
+              <label className={s.check}>
+                <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} />
+                <span>I agree to Sangam&apos;s Terms and Privacy Policy</span>
+              </label>
+              {submit(isSubmitting ? "Creating Account..." : "Create Account")}
+            </form>
+          )}
 
-            {/* Feedback Alerts */}
-            {error && <div className={styles.alertBannerError} role="alert">{error}</div>}
-            {success && <div className={styles.alertBannerSuccess} role="status">{success}</div>}
-
-            {/* MODE 1: CREATE ACCOUNT (PRIMARY SPECIFICATION) */}
-            {mode === 1 && (
-              <form onSubmit={onSubmitRegister} noValidate>
-                <div className={styles.formGroup}>
-                  <label className={styles.fieldLabel} htmlFor="reg-name">
-                    Full Name
-                  </label>
-                  <div className={styles.inputWrapper}>
-                    <span className={styles.leadingIcon}>
-                      <UserIcon />
-                    </span>
-                    <input
-                      id="reg-name"
-                      type="text"
-                      className={styles.inputField}
-                      placeholder="Aniket Sharma"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.formGroup}>
-                  <label className={styles.fieldLabel} htmlFor="reg-email">
-                    Email Address
-                  </label>
-                  <div className={styles.inputWrapper}>
-                    <span className={styles.leadingIcon}>
-                      <MailIcon />
-                    </span>
-                    <input
-                      id="reg-email"
-                      type="email"
-                      className={styles.inputField}
-                      placeholder="you@college.edu"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.formGroup}>
-                  <label className={styles.fieldLabel} htmlFor="reg-password">
-                    Password
-                  </label>
-                  <div className={styles.inputWrapper}>
-                    <span className={styles.leadingIcon}>
-                      <LockIcon />
-                    </span>
-                    <input
-                      id="reg-password"
-                      type={showPassword ? "text" : "password"}
-                      className={styles.inputField}
-                      placeholder="Create a strong password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                    />
-                    <button
-                      type="button"
-                      className={styles.trailingBtn}
-                      onClick={() => setShowPassword(!showPassword)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                    >
-                      {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className={styles.formGroup}>
-                  <label className={styles.fieldLabel} htmlFor="reg-confirm">
-                    Confirm Password
-                  </label>
-                  <div className={styles.inputWrapper}>
-                    <span className={styles.leadingIcon}>
-                      <LockIcon />
-                    </span>
-                    <input
-                      id="reg-confirm"
-                      type={showConfirmPassword ? "text" : "password"}
-                      className={styles.inputField}
-                      placeholder="Re-enter your password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      required
-                    />
-                    <button
-                      type="button"
-                      className={styles.trailingBtn}
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                    >
-                      {showConfirmPassword ? <EyeOffIcon /> : <EyeIcon />}
-                    </button>
-                  </div>
-                </div>
-
-                <label className={styles.checkboxContainer}>
-                  <input
-                    type="checkbox"
-                    className={styles.hiddenCheckbox}
-                    checked={acceptTerms}
-                    onChange={(e) => setAcceptTerms(e.target.checked)}
-                  />
-                  <span className={`${styles.customCheckbox} ${acceptTerms ? styles.customCheckboxChecked : ""}`}>
-                    {acceptTerms && <CheckIcon />}
-                  </span>
-                  <span className={styles.checkboxLabel}>
-                    I agree to Sangam&apos;s{" "}
-                    <a href="#terms" className={styles.termsLink} onClick={(e) => e.preventDefault()}>
-                      Terms
-                    </a>{" "}
-                    and{" "}
-                    <a href="#privacy" className={styles.termsLink} onClick={(e) => e.preventDefault()}>
-                      Privacy Policy
-                    </a>
-                  </span>
+          {mode === 0 && (
+            <form onSubmit={onSubmitLogin} noValidate className={s.form}>
+              <Field id="login-email" label="Email Address" type="email" placeholder="you@company.com" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Field id="login-password" label="Password" secret placeholder="••••••••" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <div className={s.row}>
+                <label className={s.check}>
+                  <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
+                  <span>Keep me signed in</span>
                 </label>
-
                 <button
-                  type="submit"
-                  className={styles.primarySubmitBtn}
-                  disabled={isSubmitting}
+                  type="button"
+                  className={s.link}
+                  onClick={() => {
+                    clearMessages();
+                    setError("Password reset is not available yet.");
+                  }}
                 >
-                  <span>{isSubmitting ? "Creating Account..." : "Create Account"}</span>
-                  <ArrowRightIcon />
+                  Forgot password?
                 </button>
+              </div>
+              {submit(isSubmitting ? "Signing In..." : "Sign In")}
+            </form>
+          )}
 
-                <div className={styles.divider} />
-
-                <div className={styles.cardFooter}>
-                  Already have an account?
-                  <span
-                    className={styles.footerActionLink}
-                    onClick={() => handleModeSwitch(0)}
-                    role="button"
-                    tabIndex={0}
-                  >
-                    Sign In
-                  </span>
-                </div>
-              </form>
-            )}
-
-            {/* MODE 0: SIGN IN */}
-            {mode === 0 && (
-              <form onSubmit={onSubmitLogin} noValidate>
-                <div className={styles.formGroup}>
-                  <label className={styles.fieldLabel} htmlFor="login-email">
-                    Email Address
-                  </label>
-                  <div className={styles.inputWrapper}>
-                    <span className={styles.leadingIcon}>
-                      <MailIcon />
-                    </span>
-                    <input
-                      id="login-email"
-                      type="email"
-                      className={styles.inputField}
-                      placeholder="you@college.edu"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.formGroup}>
-                  <label className={styles.fieldLabel} htmlFor="login-password">
-                    Password
-                  </label>
-                  <div className={styles.inputWrapper}>
-                    <span className={styles.leadingIcon}>
-                      <LockIcon />
-                    </span>
-                    <input
-                      id="login-password"
-                      type={showPassword ? "text" : "password"}
-                      className={styles.inputField}
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                    />
-                    <button
-                      type="button"
-                      className={styles.trailingBtn}
-                      onClick={() => setShowPassword(!showPassword)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                    >
-                      {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className={styles.rememberRow}>
-                  <label className={styles.checkboxContainer}>
-                    <input
-                      type="checkbox"
-                      className={styles.hiddenCheckbox}
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                    />
-                    <span className={`${styles.customCheckbox} ${rememberMe ? styles.customCheckboxChecked : ""}`}>
-                      {rememberMe && <CheckIcon />}
-                    </span>
-                    <span className={styles.checkboxLabel}>Keep me signed in</span>
-                  </label>
-                  <button
-                    type="button"
-                    className={styles.forgotBtn}
-                    onClick={() => {
-                      clearMessages();
-                      setSuccess("If this email exists, password reset instructions have been sent.");
-                    }}
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-
-                <button
-                  type="submit"
-                  className={styles.primarySubmitBtn}
-                  disabled={isSubmitting}
-                >
-                  <span>{isSubmitting ? "Signing In..." : "Sign In"}</span>
-                  <ArrowRightIcon />
+          {mode === 2 && (
+            <form onSubmit={onSubmitVerify} className={s.form}>
+              {devOtp && (
+                <div className={s.notice}>Dev Code: <strong className={s.mono}>{devOtp}</strong></div>
+              )}
+              <div className={s.otp} onPaste={handleOtpPaste}>
+                {otpDigits.map((digit, idx) => (
+                  <input
+                    key={idx}
+                    ref={otpRefs[idx]}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={1}
+                    value={digit}
+                    onChange={(e) => handleOtpChange(idx, e.target.value)}
+                    onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                    autoFocus={idx === 0}
+                    aria-label={`Digit ${idx + 1}`}
+                  />
+                ))}
+              </div>
+              {submit(isSubmitting ? "Verifying..." : "Verify & Continue")}
+              <div className={s.row}>
+                <button type="button" className={s.link} onClick={() => handleModeSwitch(0)}>&larr; Back to Sign In</button>
+                <button type="button" className={s.link} disabled={cooldown > 0} onClick={onResendOtp}>
+                  {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend Code"}
                 </button>
+              </div>
+            </form>
+          )}
 
-                <div className={styles.divider} />
+          <div className={s.divider}><span>or</span></div>
+          <button type="button" onClick={() => navigate(`/${createGuestSession()}`)} className={s.guest}>
+            <Clock size={15} />
+            Free 25m Call
+            <small>no account needed</small>
+          </button>
 
-                <div className={styles.cardFooter}>
-                  Don&apos;t have an account?
-                  <span
-                    className={styles.footerActionLink}
-                    onClick={() => handleModeSwitch(1)}
-                    role="button"
-                    tabIndex={0}
-                  >
-                    Create Account
-                  </span>
-                </div>
-              </form>
-            )}
-
-            {/* MODE 2: EMAIL VERIFICATION */}
-            {mode === 2 && (
-              <form onSubmit={onSubmitVerify}>
-                {devOtp && (
-                  <div className={styles.devOtpBanner}>
-                    💡 Dev Code: <strong>{devOtp}</strong> (Sent to console & email)
-                  </div>
-                )}
-
-                <div className={styles.otpGrid} onPaste={handleOtpPaste}>
-                  {otpDigits.map((digit, idx) => (
-                    <input
-                      key={idx}
-                      ref={otpRefs[idx]}
-                      type="text"
-                      maxLength={1}
-                      className={styles.otpInput}
-                      value={digit}
-                      onChange={(e) => handleOtpChange(idx, e.target.value)}
-                      onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                      autoFocus={idx === 0}
-                      aria-label={`Digit ${idx + 1}`}
-                    />
-                  ))}
-                </div>
-
-                <button
-                  type="submit"
-                  className={styles.primarySubmitBtn}
-                  disabled={isSubmitting}
-                >
-                  <span>{isSubmitting ? "Verifying..." : "Verify & Continue"}</span>
-                  <ArrowRightIcon />
-                </button>
-
-                <div className={styles.resendRow}>
-                  <span>Didn&apos;t receive code?</span>
-                  <button
-                    type="button"
-                    className={styles.resendBtn}
-                    disabled={cooldown > 0}
-                    onClick={onResendOtp}
-                  >
-                    {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend Code"}
-                  </button>
-                </div>
-
-                <div className={styles.divider} />
-
-                <div className={styles.cardFooter}>
-                  <span
-                    className={styles.footerActionLink}
-                    onClick={() => handleModeSwitch(0)}
-                    role="button"
-                    tabIndex={0}
-                  >
-                    &larr; Back to Sign In
-                  </span>
-                </div>
-              </form>
-            )}
-          </div>
+          <p className={s.fine}>LiveKit SFU media · JWT refresh auth · Encrypted in transit</p>
         </div>
       </main>
     </div>
