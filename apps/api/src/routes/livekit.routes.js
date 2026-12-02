@@ -5,17 +5,34 @@ import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import {
   createLiveKitToken,
+  createWaitingTicket,
   verifyLiveKitWebhook,
   resolveRole,
   roomService,
 } from "../services/livekit.service.js";
 import { Room } from "../models/room.model.js";
+import { User } from "../models/user.model.js";
+import { reviveRoom } from "../controllers/socketManager.js";
 import { getMemoryRoom, setMemoryRoom } from "../services/roomState.service.js";
 import { validate, livekitTokenSchema } from "../validators/index.js";
 
 const router = Router();
 const ROOM_GRACE_PERIOD_MS =
   parseInt(process.env.ROOM_GRACE_PERIOD_MS, 10) || 15 * 60 * 1000;
+
+const isPersonalRoom = (roomId) => roomId.startsWith("user-");
+
+/** userId of the account that owns a personal room ("user-<handle>"), or null. */
+const personalRoomOwner = async (roomId) => {
+  if (!isPersonalRoom(roomId) || mongoose.connection?.readyState !== 1) return null;
+  const handle = roomId.slice("user-".length);
+  try {
+    const owner = await User.findOne({ $or: [{ username: handle }, { publicCallId: handle }] }).select("_id");
+    return owner ? owner._id.toString() : null;
+  } catch (_) {
+    return null;
+  }
+};
 
 const randomSuffix = (length) =>
   crypto.randomBytes(8).toString("hex").slice(0, length);
@@ -44,7 +61,7 @@ const countParticipants = async (roomName, room) => {
 router.post("/token", validate(livekitTokenSchema), async (req, res) => {
   try {
     // Client-sent identity and roomAdmin are ignored: identity and role are server-side only.
-    const { roomName, name, avatar } = req.body;
+    const { roomName, name, avatar, guestKey } = req.body;
 
     if (!roomName) {
       return res.status(httpStatus.BAD_REQUEST).json({
@@ -54,8 +71,16 @@ router.post("/token", validate(livekitTokenSchema), async (req, res) => {
 
     const userId = userIdFromRequest(req);
     // Random suffix per join so a second tab does not replace the first session.
-    const identity = userId ? `u-${userId}-${randomSuffix(6)}` : `g-${randomSuffix(8)}`;
-    const roleKey = userId || identity;
+    // Guests that send a per-browser key keep one role key across rejoins (refresh, second tab).
+    const guestId = !userId && guestKey
+      ? crypto.createHash("sha256").update(guestKey).digest("hex").slice(0, 16)
+      : null;
+    const identity = userId
+      ? `u-${userId}-${randomSuffix(6)}`
+      : guestId
+        ? `g-${guestId}-${randomSuffix(6)}`
+        : `g-${randomSuffix(8)}`;
+    const roleKey = userId || (guestId ? `g-${guestId}` : identity);
 
     const rawRoomName = roomName;
     const effectiveRoomName = rawRoomName.startsWith("@")
@@ -76,30 +101,35 @@ router.post("/token", validate(livekitTokenSchema), async (req, res) => {
     }
 
 
-    if (room) {
-      if (room.status === "expired") {
-        return res.status(httpStatus.FORBIDDEN).json({
-          code: "ROOM_EXPIRED",
-          message: "This meeting room has expired.",
-        });
-      }
+    // Personal rooms always belong to their account, whoever opened them first.
+    const ownerId = await personalRoomOwner(effectiveRoomName);
 
-      if (room.status === "empty") {
-        const now = Date.now();
+    if (room) {
+      if (ownerId && room.creatorId !== ownerId) {
+        room.creatorId = ownerId;
+        if (room.save) await room.save();
+      }
+      // Personal rooms never expire, and the creator may always reopen their own room.
+      const canReopen = isPersonalRoom(effectiveRoomName) || (room.creatorId && room.creatorId === roleKey);
+
+      if (room.status === "empty" && !canReopen) {
         const leftAt = room.lastParticipantLeftAt
           ? new Date(room.lastParticipantLeftAt).getTime()
           : 0;
-
-        if (leftAt && now - leftAt > ROOM_GRACE_PERIOD_MS) {
+        if (leftAt && Date.now() - leftAt > ROOM_GRACE_PERIOD_MS) {
           room.status = "expired";
           if (room.save) await room.save();
-          return res.status(httpStatus.FORBIDDEN).json({
-            code: "ROOM_EXPIRED",
-            message: "This meeting room has expired due to inactivity.",
-          });
         }
+      }
 
-        // Room rejoined within grace period: reactivate
+      if (room.status === "expired" && !canReopen) {
+        return res.status(httpStatus.FORBIDDEN).json({
+          code: "ROOM_EXPIRED",
+          message: "This meeting room has expired due to inactivity. Ask the host to reopen it.",
+        });
+      }
+
+      if (room.status !== "active") {
         room.status = "active";
         room.lastParticipantLeftAt = null;
         if (room.save) await room.save();
@@ -110,7 +140,7 @@ router.post("/token", validate(livekitTokenSchema), async (req, res) => {
         try {
           room = await Room.create({
             roomId: effectiveRoomName,
-            creatorId: roleKey,
+            creatorId: ownerId || roleKey,
             status: "active",
           });
         } catch (err) {
@@ -120,7 +150,7 @@ router.post("/token", validate(livekitTokenSchema), async (req, res) => {
       if (!room) {
         room = setMemoryRoom(effectiveRoomName, {
           roomId: effectiveRoomName,
-          creatorId: roleKey,
+          creatorId: ownerId || roleKey,
           status: "active",
           roles: {},
           participantCount: 0,
@@ -130,7 +160,7 @@ router.post("/token", validate(livekitTokenSchema), async (req, res) => {
 
     // Rooms first created by another endpoint have no creator yet: first token caller claims host.
     if (!room.creatorId) {
-      room.creatorId = roleKey;
+      room.creatorId = ownerId || roleKey;
       if (room.save) await room.save();
     }
 
@@ -155,11 +185,10 @@ router.post("/token", validate(livekitTokenSchema), async (req, res) => {
 
     const isWaiting = Boolean(room && room.waitingRoomEnabled && !isHost);
 
-    const token = createLiveKitToken({
+    const claims = {
       identity,
       name,
       roomName: effectiveRoomName,
-      roomAdmin: isHost,
       role,
       metadata: {
         username: name || identity,
@@ -167,7 +196,14 @@ router.post("/token", validate(livekitTokenSchema), async (req, res) => {
         isGuest: !userId,
         userId,
       },
-    });
+    };
+    // A waiting participant gets no LiveKit token: the socket server mints it on approval.
+    const credential = isWaiting
+      ? { ticket: createWaitingTicket(claims) }
+      : { token: createLiveKitToken({ ...claims, roomAdmin: isHost }) };
+
+    // The socket layer keeps its own idle-expiry clock; a token issued here reopens the room there too.
+    reviveRoom(effectiveRoomName);
 
     const livekitUrl =
       process.env.LIVEKIT_URL ||
@@ -176,7 +212,7 @@ router.post("/token", validate(livekitTokenSchema), async (req, res) => {
         : "ws://localhost:7880");
 
     return res.status(httpStatus.OK).json({
-      token,
+      ...credential,
       url: livekitUrl,
       identity,
       role,
@@ -212,9 +248,11 @@ router.post("/webhook", express.raw({ type: "application/webhook+json" }), async
 
     if (roomName) {
       if (event.event === "room_finished") {
+        // LiveKit closes a room shortly after the last person leaves. That starts the grace
+        // period; it does not expire the room on the spot.
         await Room.findOneAndUpdate(
-          { roomId: roomName },
-          { status: "expired", lastParticipantLeftAt: new Date() }
+          { roomId: roomName, status: { $ne: "expired" } },
+          { status: "empty", lastParticipantLeftAt: new Date(), participantCount: 0 }
         );
       } else if (event.event === "participant_left") {
         await Room.findOneAndUpdate(
