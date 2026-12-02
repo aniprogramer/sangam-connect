@@ -59,7 +59,7 @@ describe("Meeting History Page", () => {
   test("renders navigation, page header, and sub-label", async () => {
     await renderHistory();
 
-    expect(screen.getByText(/Sangam Connect/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Sangam connect/i })).toBeInTheDocument();
     expect(screen.getByText("MEETING HISTORY")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Meeting History" })).toBeInTheDocument();
     expect(screen.getByText(/Clear History/i)).toBeInTheDocument();
