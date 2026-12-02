@@ -2,8 +2,12 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import {
   addToHistory,
+  changePassword,
   clearAllHistory,
+  deleteAccount,
   deleteHistoryItem,
+  logoutAll,
+  updateProfile,
   getCurrentUser,
   getUserHistory,
   login,
@@ -22,6 +26,9 @@ import {
   refreshSchema,
   logoutSchema,
   addHistorySchema,
+  updateProfileSchema,
+  changePasswordSchema,
+  deleteAccountSchema,
 } from "../validators/index.js";
 
 const router = Router();
@@ -49,7 +56,9 @@ router.route("/register").post(authLimiter, validate(registerSchema), register);
 router.route("/verify-email").post(authLimiter, validate(verifyEmailSchema), verifyEmail);
 router.route("/resend-verification").post(authLimiter, validate(resendVerificationSchema), resendVerification);
 router.route("/refresh").post(refreshLimiter, validate(refreshSchema), refresh);
-router.route("/me").get(getCurrentUser);
+router.route("/me").get(getCurrentUser).patch(validate(updateProfileSchema), updateProfile).delete(authLimiter, validate(deleteAccountSchema), deleteAccount);
+router.route("/me/password").post(authLimiter, validate(changePasswordSchema), changePassword);
+router.route("/me/logout-all").post(logoutAll);
 router.route("/logout").post(validate(logoutSchema), logout);
 
 router.route("/add_to_activity").post(validate(addHistorySchema), addToHistory);
