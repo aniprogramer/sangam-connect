@@ -1,109 +1,69 @@
 /*
- * Sangam Application - Color Palette CSS
- * Defines Warm Charcoal & Ember (Dark, Default) and Warm Paper & Ember (Light)
+ * Sangam palette: Midnight brass. One theme only.
+ * Six base colours; the semantic variables below are what components use.
  */
 
-/* Dark Theme Palette: Warm Charcoal & Ember (Default) */
-:root,
-:root[data-theme="dark"],
-[data-theme="dark"] {
+:root {
+  --sgm-ivory: #F1EBDD;
+  --sgm-steel: #BCC4CF;
+  --sgm-slate: #1B2632;
+  --sgm-brass: #D9A55B;
+  --sgm-bronze: #8A6020;
+  --sgm-midnight: #0E1622;
+
+  /* Legacy names, kept so older selectors still resolve */
+  --sgm-palladian: var(--sgm-ivory);
+  --sgm-oatmeal: var(--sgm-steel);
+  --sgm-blue: var(--sgm-slate);
+  --sgm-flame: var(--sgm-brass);
+  --sgm-truffle: var(--sgm-bronze);
+  --sgm-abyss: var(--sgm-midnight);
+
   color-scheme: dark;
 
   /* Surfaces */
-  --bg-app: #14120F;
-  --bg-sidebar: #1B1814;
-  --bg-surface: #221E19;
-  --bg-elevated: #2C271F;
-  --bg-overlay: rgba(22, 19, 16, 0.95);
-  --bg-card: rgba(28, 24, 20, 0.85);
-  --bg-card-hover: rgba(38, 32, 26, 0.95);
-  --bg-subtle: rgba(255, 255, 255, 0.04);
-  --input-bg: #14110E;
-  --input-border: rgba(255, 255, 255, 0.09);
-  --border: #3A3329;
-  --border-strong: #4D4537;
+  --bg-app: var(--sgm-midnight);
+  --bg-sidebar: #131D2B;
+  --bg-surface: #16222F;
+  --bg-elevated: var(--sgm-slate);
+  --bg-overlay: rgba(14, 22, 34, 0.95);
+  --bg-card: rgba(22, 34, 47, 0.88);
+  --bg-card-hover: rgba(27, 38, 50, 0.96);
+  --bg-subtle: rgba(241, 235, 221, 0.05);
+  --input-bg: var(--sgm-midnight);
+  --input-border: rgba(241, 235, 221, 0.16);
+  --border: rgba(241, 235, 221, 0.13);
+  --border-strong: rgba(241, 235, 221, 0.26);
 
   /* Text */
-  --text-primary: #F3EEE6;
-  --text-secondary: #A9A092;
-  --text-muted: #716A5D;
+  --text-primary: var(--sgm-ivory);
+  --text-secondary: var(--sgm-steel);
+  --text-muted: rgba(188, 196, 207, 0.82);
 
-  /* Brand Accents */
-  --accent: #FF7A59;
-  --accent-hover: #FF8E71;
-  --accent-text: #1A0E09;
-  --accent-soft: rgba(255, 122, 89, 0.14);
-  --accent-glow: rgba(255, 122, 89, 0.35);
+  /* Brand accents */
+  --accent: var(--sgm-brass);
+  --accent-hover: #C8924A;
+  --accent-text: var(--sgm-midnight);
+  --accent-soft: rgba(217, 165, 91, 0.16);
+  --accent-glow: rgba(217, 165, 91, 0.35);
 
-  /* Voice & Status */
-  --speaking: #5FD39A;
+  /* Voice and status */
+  --speaking: var(--sgm-brass);
   --online: #7BC47F;
   --idle: #F5C451;
-  --dnd: #FF5C5C;
-  --danger: #FF5C5C;
-  --danger-soft: rgba(255, 92, 92, 0.14);
+  --dnd: #FF6B6B;
+  --danger: #FF6B6B;
+  --danger-soft: rgba(255, 107, 107, 0.14);
   --info: #7FB8E6;
 
-  /* Atmosphere & 3D Lighting */
-  --grid-line: rgba(255, 255, 255, 0.015);
+  /* Atmosphere and 3D lighting */
+  --grid-line: rgba(241, 235, 221, 0.04);
   --glow-opacity: 1;
-  --pedestal-bg: radial-gradient(ellipse at center, rgba(38, 28, 20, 0.9) 0%, rgba(18, 15, 12, 0.95) 70%, transparent 100%);
+  --pedestal-bg: radial-gradient(ellipse at center, rgba(27, 38, 50, 0.9) 0%, rgba(14, 22, 34, 0.95) 70%, transparent 100%);
 
-  /* Glows & Shadows */
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+  /* Glows and shadows */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
   --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.7);
-  --glow-accent: 0 0 24px rgba(255, 122, 89, 0.25);
-}
-
-/* Light Theme Palette: Warm Paper & Ember */
-:root[data-theme="light"],
-[data-theme="light"] {
-  color-scheme: light;
-
-  /* Surfaces */
-  --bg-app: #FCF8F4;
-  --bg-sidebar: #F5EFE6;
-  --bg-surface: #FFFFFF;
-  --bg-elevated: #FDF9F5;
-  --bg-overlay: rgba(252, 248, 244, 0.95);
-  --bg-card: #FFFFFF;
-  --bg-card-hover: #FAF5EE;
-  --bg-subtle: rgba(0, 0, 0, 0.03);
-  --input-bg: #FFFFFF;
-  --input-border: #E5E0D8;
-  --border: #E8E2D8;
-  --border-strong: #D5CDC0;
-
-  /* Text */
-  --text-primary: #14120E;
-  --text-secondary: #635C50;
-  --text-muted: #8E8677;
-
-  /* Brand Accents */
-  --accent: #E84D25;
-  --accent-hover: #D43F18;
-  --accent-text: #FFFFFF;
-  --accent-soft: rgba(232, 77, 37, 0.08);
-  --accent-glow: rgba(232, 77, 37, 0.22);
-
-  /* Voice & Status */
-  --speaking: #1FA66A;
-  --online: #2E9E4F;
-  --idle: #D99A10;
-  --dnd: #D93A3A;
-  --danger: #D93A3A;
-  --danger-soft: rgba(217, 58, 58, 0.10);
-  --info: #2F6FA8;
-
-  /* Atmosphere & 3D Lighting */
-  --grid-line: rgba(31, 27, 22, 0.035);
-  --glow-opacity: 0.85;
-  --pedestal-bg: radial-gradient(ellipse at center, rgba(232, 77, 37, 0.12) 0%, rgba(255, 255, 255, 0.85) 70%, transparent 100%);
-
-  /* Glows & Shadows */
-  --shadow-sm: 0 2px 8px rgba(31, 27, 22, 0.06);
-  --shadow-md: 0 8px 24px rgba(31, 27, 22, 0.08);
-  --shadow-lg: 0 20px 48px -8px rgba(50, 30, 20, 0.08);
-  --glow-accent: 0 0 24px rgba(232, 77, 37, 0.18);
+  --glow-accent: 0 0 24px rgba(217, 165, 91, 0.25);
 }
