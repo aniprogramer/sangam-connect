@@ -9,7 +9,7 @@ export function BorderBeam({
   size = 180,
   duration = 8,
   delay = 0,
-  colorFrom = "var(--accent, #FF7A59)",
+  colorFrom = "var(--accent, #D9A55B)",
   colorTo = "var(--idle, #F5C451)",
   borderRadius = "14px",
   className = "",
