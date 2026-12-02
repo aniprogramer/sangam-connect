@@ -11,7 +11,7 @@
   background: var(--bg-overlay);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--border, #3A3329);
+  border-bottom: 1px solid var(--border, #2A3646);
   transition: all var(--transition-normal, 250ms ease);
 }
 
@@ -29,37 +29,12 @@
   color: inherit;
 }
 
-.brandLogo {
-  height: 38px;
-  width: auto;
-  object-fit: contain;
-  transition: transform var(--transition-fast, 150ms ease);
-}
-
-.brandLink:hover .brandLogo {
-  transform: scale(1.03);
-}
-
-.brandTextGroup {
-  display: flex;
-  flex-direction: column;
-}
-
-.brandTitle {
-  font-family: var(--font-display, inherit);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--text-primary, #F3EEE6);
-  line-height: 1.1;
-}
-
 .brandTagline {
   font-family: var(--font-mono, monospace);
   font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--accent, #FF7A59);
+  color: var(--accent, #D9A55B);
   margin-top: 2px;
 }
 
@@ -69,7 +44,7 @@
   align-items: center;
   gap: 8px;
   background: var(--bg-card);
-  border: 1px solid var(--border, #3A3329);
+  border: 1px solid var(--border, #2A3646);
   padding: 4px;
   border-radius: var(--radius-full, 9999px);
   overflow: hidden;
@@ -82,7 +57,7 @@
   left: 0;
   width: 90px;
   border-radius: var(--radius-full, 9999px);
-  background: radial-gradient(circle at center, rgba(255, 122, 89, 0.22) 0%, transparent 80%);
+  background: radial-gradient(circle at center, rgba(217, 165, 91, 0.22) 0%, transparent 80%);
   pointer-events: none;
   transform: translateX(var(--spotlight-x, -200px));
   transition: transform 120ms ease-out, opacity var(--transition-fast, 150ms ease);
@@ -102,11 +77,11 @@
 }
 
 .navLink:hover {
-  color: var(--text-primary, #F3EEE6);
+  color: var(--text-primary, #F1EBDD);
 }
 
 .navLinkActive {
-  color: var(--text-primary, #F3EEE6);
+  color: var(--text-primary, #F1EBDD);
   background: var(--bg-subtle);
 }
 
@@ -119,9 +94,9 @@
 .mobileMenuBtn {
   display: none;
   background: transparent;
-  border: 1px solid var(--border, #3A3329);
+  border: 1px solid var(--border, #2A3646);
   border-radius: var(--radius-sm, 8px);
-  color: var(--text-primary, #F3EEE6);
+  color: var(--text-primary, #F1EBDD);
   padding: 8px;
   cursor: pointer;
 }
@@ -154,7 +129,7 @@
     right: 0;
     background: var(--bg-overlay);
     backdrop-filter: blur(20px);
-    border-bottom: 1px solid var(--border-strong, #4D4537);
+    border-bottom: 1px solid var(--border-strong, #3A4757);
     padding: 20px;
     gap: 12px;
   }
