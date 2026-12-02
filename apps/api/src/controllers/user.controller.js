@@ -40,6 +40,23 @@ export const generateRefreshToken = async (user) => {
   return rawToken;
 };
 
+/** Public shape of a user. `username` is the personal-room handle (/@username). */
+export const serializeUser = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  username: user.username || user.publicCallId,
+  publicCallId: user.publicCallId || user.username,
+  isEmailVerified: user.isEmailVerified,
+  createdAt: user.createdAt || null,
+});
+
+// Paths the web app owns: a personal room at /@<handle> must never shadow them.
+const RESERVED_HANDLES = new Set([
+  "home", "login", "register", "auth", "history", "profile", "verify-email",
+  "admin", "api", "settings", "help", "support", "sangam", "meet",
+]);
+
 const authenticateRequest = async (req) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -387,13 +404,7 @@ const login = async (req, res) => {
       accessToken,
       refreshToken,
       token: accessToken,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        publicCallId: user.publicCallId || user.username,
-        isEmailVerified: user.isEmailVerified,
-      },
+      user: serializeUser(user),
     });
   } catch (error) {
     console.error("Login error:", error);
@@ -468,13 +479,7 @@ const refresh = async (req, res) => {
       accessToken: newAccessToken,
       refreshToken: newRefreshToken,
       token: newAccessToken,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        publicCallId: user.publicCallId || user.username,
-        isEmailVerified: user.isEmailVerified,
-      },
+      user: serializeUser(user),
     });
   } catch (error) {
     console.error("Refresh error:", error);
@@ -495,15 +500,7 @@ const getCurrentUser = async (req, res) => {
       .json({ message: "Invalid or expired session token." });
   }
 
-  return res.status(httpStatus.OK).json({
-    user: {
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      publicCallId: user.publicCallId || user.username,
-      isEmailVerified: user.isEmailVerified,
-    },
-  });
+  return res.status(httpStatus.OK).json({ user: serializeUser(user) });
 };
 
 /**
@@ -617,6 +614,111 @@ const clearAllHistory = async (req, res) => {
   }
 };
 
+/**
+ * PATCH /me - update display name and/or personal-room handle.
+ * Meeting history is keyed by handle, so a handle change carries the history over.
+ */
+const updateProfile = async (req, res) => {
+  const user = await authenticateRequest(req);
+  if (!user) {
+    return res.status(httpStatus.UNAUTHORIZED).json({ message: "Authentication required" });
+  }
+
+  const { name, username } = req.body;
+  try {
+    if (name !== undefined) user.name = name;
+
+    const current = user.username || user.publicCallId;
+    if (username !== undefined && username !== current) {
+      if (RESERVED_HANDLES.has(username)) {
+        return res.status(httpStatus.CONFLICT).json({ message: "That handle is reserved. Pick another one." });
+      }
+      const taken = await User.findOne({
+        _id: { $ne: user._id },
+        $or: [{ username }, { publicCallId: username }],
+      });
+      if (taken) {
+        return res.status(httpStatus.CONFLICT).json({ message: "That handle is already taken." });
+      }
+      user.username = username;
+      user.publicCallId = username;
+      await Meeting.updateMany({ user_id: current }, { $set: { user_id: username } });
+    }
+
+    await user.save();
+    return res.status(httpStatus.OK).json({ user: serializeUser(user) });
+  } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(httpStatus.CONFLICT).json({ message: "That handle is already taken." });
+    }
+    console.error("Update profile error:", error);
+    return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ message: "Could not update your profile." });
+  }
+};
+
+/** POST /me/password - change password; signs out every other session. */
+const changePassword = async (req, res) => {
+  const user = await authenticateRequest(req);
+  if (!user) {
+    return res.status(httpStatus.UNAUTHORIZED).json({ message: "Authentication required" });
+  }
+
+  const { currentPassword, newPassword } = req.body;
+  try {
+    const valid = await bcrypt.compare(currentPassword, user.password);
+    if (!valid) {
+      return res.status(httpStatus.BAD_REQUEST).json({ message: "Your current password is incorrect." });
+    }
+    user.password = await bcrypt.hash(newPassword, 10);
+    await user.save();
+
+    // Revoke every refresh token, then hand this session a fresh pair.
+    await RefreshToken.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
+    const accessToken = generateAccessToken(user);
+    const refreshToken = await generateRefreshToken(user);
+    return res.status(httpStatus.OK).json({ message: "Password updated.", accessToken, refreshToken, token: accessToken });
+  } catch (error) {
+    console.error("Change password error:", error);
+    return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ message: "Could not change your password." });
+  }
+};
+
+/** POST /me/logout-all - revoke every refresh token for this account. */
+const logoutAll = async (req, res) => {
+  const user = await authenticateRequest(req);
+  if (!user) {
+    return res.status(httpStatus.UNAUTHORIZED).json({ message: "Authentication required" });
+  }
+  try {
+    await RefreshToken.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
+    return res.status(httpStatus.OK).json({ message: "Signed out of all devices." });
+  } catch (error) {
+    console.error("Logout-all error:", error);
+    return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ message: "Could not sign out other devices." });
+  }
+};
+
+/** DELETE /me - permanently delete the account, its history and sessions. Needs the password. */
+const deleteAccount = async (req, res) => {
+  const user = await authenticateRequest(req);
+  if (!user) {
+    return res.status(httpStatus.UNAUTHORIZED).json({ message: "Authentication required" });
+  }
+  try {
+    const valid = await bcrypt.compare(req.body.password, user.password);
+    if (!valid) {
+      return res.status(httpStatus.BAD_REQUEST).json({ message: "Password is incorrect." });
+    }
+    await Meeting.deleteMany({ user_id: user.username || user.publicCallId });
+    await RefreshToken.deleteMany({ userId: user._id });
+    await User.deleteOne({ _id: user._id });
+    return res.status(httpStatus.OK).json({ message: "Account deleted." });
+  } catch (error) {
+    console.error("Delete account error:", error);
+    return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ message: "Could not delete your account." });
+  }
+};
+
 export {
   login,
   register,
@@ -629,4 +731,8 @@ export {
   addToHistory,
   deleteHistoryItem,
   clearAllHistory,
+  updateProfile,
+  changePassword,
+  logoutAll,
+  deleteAccount,
 };
