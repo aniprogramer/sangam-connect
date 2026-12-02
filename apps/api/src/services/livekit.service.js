@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import jwt from "jsonwebtoken";
 import { RoomServiceClient } from "livekit-server-sdk";
 
 export const ROLES = ["host", "cohost", "speaker", "attendee"];
@@ -20,8 +21,11 @@ export const grantsForRole = (role) => {
  * the full identity for guests.
  */
 export const roleKeyOf = (identity = "") => {
-  const match = /^u-(.+)-[a-z0-9]+$/.exec(identity);
-  return match ? match[1] : identity;
+  const user = /^u-(.+)-[a-z0-9]+$/.exec(identity);
+  if (user) return user[1];
+  // Guests with a per-browser key: "g-<16 hex>-<rand>" -> "g-<16 hex>".
+  const guest = /^(g-[a-f0-9]{16})-[a-z0-9]+$/.exec(identity);
+  return guest ? guest[1] : identity;
 };
 
 const storedRole = (room, key) =>
@@ -56,6 +60,26 @@ export const roomService = () => {
 
 export const setRoomService = (client) => {
   roomServiceClient = client;
+};
+
+/** Removes a participant from the SFU. Best effort: resolves false when LiveKit is unreachable. */
+export const kickParticipant = async (roomName, identity) => {
+  try {
+    await roomService().removeParticipant(roomName, identity);
+    return true;
+  } catch (_) {
+    return false;
+  }
+};
+
+/** Disconnects everyone and closes the LiveKit room. Best effort. */
+export const closeLiveKitRoom = async (roomName) => {
+  try {
+    await roomService().deleteRoom(roomName);
+    return true;
+  } catch (_) {
+    return false;
+  }
 };
 
 /**
@@ -168,6 +192,25 @@ export const verifyLiveKitToken = (
     const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
     if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) return null;
     return payload;
+  } catch (_) {
+    return null;
+  }
+};
+
+// Its own key, so a waiting-room ticket can never verify as (or be used as) a LiveKit token.
+const ticketSecret = () => `waiting-room:${process.env.LIVEKIT_API_SECRET || "devsecret"}`;
+
+/** Signed claim for a not-yet-admitted participant: the createLiveKitToken arguments. */
+export const createWaitingTicket = (claims) =>
+  jwt.sign(claims, ticketSecret(), { algorithm: "HS256", expiresIn: "2h" });
+
+/** @returns {Object|null} createLiveKitToken arguments when the ticket is genuine */
+export const verifyWaitingTicket = (ticket) => {
+  try {
+    const { identity, name, roomName, role, metadata } = jwt.verify(String(ticket), ticketSecret(), {
+      algorithms: ["HS256"],
+    });
+    return { identity, name, roomName, role, metadata };
   } catch (_) {
     return null;
   }
