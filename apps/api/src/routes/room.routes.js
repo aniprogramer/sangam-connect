@@ -6,7 +6,10 @@ import { Message } from "../models/message.model.js";
 import { Room } from "../models/room.model.js";
 import { getMemoryRoom, setMemoryRoom } from "../services/roomState.service.js";
 import {
+  ROLES,
+  closeLiveKitRoom,
   grantsForRole,
+  kickParticipant,
   resolveRole,
   roleKeyOf,
   roomService,
@@ -114,8 +117,23 @@ const setStoredRole = (room, key, role) => {
   else room.roles = { ...(room.roles || {}), [key]: role };
 };
 
+/** Updates a connected participant's role metadata and publish grants. False if not reachable. */
+const updateLiveRole = async (roomId, identity, role) => {
+  try {
+    const participant = await roomService().getParticipant(roomId, identity);
+    let metadata = {};
+    try {
+      metadata = JSON.parse(participant.metadata || "{}");
+    } catch (_) {}
+    await roomService().updateParticipant(roomId, identity, JSON.stringify({ ...metadata, role }), grantsForRole(role));
+    return true;
+  } catch (_) {
+    return false;
+  }
+};
+
 // ── GET /:roomId/messages ────────────────────────────────────────────────────
-router.get("/:roomId/messages", async (req, res) => {
+router.get("/:roomId/messages", requireRoomRole(...ROLES), async (req, res) => {
   try {
     const { roomId } = req.params;
     const limit = Math.min(parseInt(req.query.limit, 10) || 50, 100);
@@ -201,12 +219,32 @@ router.post("/:roomId/moderation", validate(moderationSchema), requireRoomRole("
       });
     }
 
+    if (action === "transfer-host" && roleKeyOf(targetIdentity) === roleKeyOf(callerIdentity)) {
+      return res.status(httpStatus.BAD_REQUEST).json({ message: "You are already the host." });
+    }
+
     if (room) {
       if (action === "lock-room") room.isLocked = true;
       if (action === "unlock-room") room.isLocked = false;
       if (action === "toggle-waiting-room") room.waitingRoomEnabled = !room.waitingRoomEnabled;
-      if (action === "transfer-host") room.creatorId = roleKeyOf(targetIdentity);
+      if (action === "transfer-host") {
+        // The outgoing host stays on as co-host; the new host's stored role is cleared.
+        const newKey = roleKeyOf(targetIdentity);
+        setStoredRole(room, roleKeyOf(callerIdentity), "cohost");
+        if (typeof room.roles?.delete === "function") room.roles.delete(newKey);
+        else if (room.roles) delete room.roles[newKey];
+        room.creatorId = newKey;
+      }
       if (room.save) await room.save();
+    }
+
+    // Enforce on the SFU as well, so a modified client cannot ignore it.
+    if (action === "remove-participant") {
+      await kickParticipant(roomId, targetIdentity);
+    }
+    if (action === "transfer-host") {
+      await updateLiveRole(roomId, targetIdentity, "host");
+      await updateLiveRole(roomId, callerIdentity, "cohost");
     }
 
     const io = req.app.get("io");
@@ -269,23 +307,8 @@ router.post(
       setStoredRole(room, targetKey, role);
       if (room.save) await room.save();
 
-      let live = true;
-      try {
-        const participant = await roomService().getParticipant(roomId, identity);
-        let metadata = {};
-        try {
-          metadata = JSON.parse(participant.metadata || "{}");
-        } catch (_) {}
-        await roomService().updateParticipant(
-          roomId,
-          identity,
-          JSON.stringify({ ...metadata, role }),
-          grantsForRole(role)
-        );
-      } catch (_) {
-        // Not connected (or SFU unreachable): role still applies on next join.
-        live = false;
-      }
+      // Not connected (or SFU unreachable): the role still applies on next join.
+      const live = await updateLiveRole(roomId, identity, role);
 
       const io = req.app.get("io");
       if (io) {
@@ -309,6 +332,35 @@ router.post(
     }
   }
 );
+
+// ── POST /:roomId/end ────────────────────────────────────────────────────────
+// Host only: tells every client the meeting ended, then closes the LiveKit room.
+router.post("/:roomId/end", requireRoomRole("host"), async (req, res) => {
+  try {
+    const { roomId } = req.params;
+    const { room } = req;
+
+    if (room) {
+      room.status = "empty";
+      room.lastParticipantLeftAt = new Date();
+      room.participantCount = 0;
+      room.isRecording = false;
+      room.recordingId = null;
+      if (room.save) await room.save();
+    }
+
+    const io = req.app.get("io");
+    if (io) {
+      io.to(roomId).emit("room-ended", { endedBy: req.caller.identity });
+    }
+    const closed = await closeLiveKitRoom(roomId);
+
+    return res.status(httpStatus.OK).json({ success: true, closed });
+  } catch (error) {
+    console.error("End meeting error:", error);
+    return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ message: "Failed to end the meeting." });
+  }
+});
 
 // ── POST /:roomId/recording/start ───────────────────────────────────────────
 router.post("/:roomId/recording/start", validate(recordingSchema), requireRoomRole("host", "cohost"), async (req, res) => {
