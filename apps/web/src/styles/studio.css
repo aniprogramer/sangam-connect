@@ -1,0 +1,142 @@
+/* Liquid-glass surfaces, drafting grid and motion used by src/components/studio. */
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Tailwind preflight is off (older CSS modules still rely on browser defaults),
+   so reset only inside .sgm-root. */
+@layer base {
+  :where(.sgm-root, .sgm-root *) {
+    border: 0 solid;
+  }
+  :where(.sgm-root) :where(button, input, textarea, select) {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    background: transparent;
+  }
+  :where(.sgm-root) :where(h1, h2, h3, h4, h5, h6) {
+    color: inherit;
+  }
+  :where(.sgm-root) :where(svg) {
+    display: block;
+  }
+  :where(.sgm-root) {
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01" on, "cv01" on;
+  }
+}
+
+@layer components {
+  /* Instrument Serif runs small next to Plus Jakarta Sans: scale it optically. */
+  .sgm-serif {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 400;
+    font-size: 1.16em;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+
+  .sgm-grid {
+    background-image:
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+
+  .sgm-glass-light {
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.78),
+      inset 0 -1px 0 0 rgba(14, 22, 34, 0.04),
+      0 12px 32px -14px rgba(14, 22, 34, 0.14);
+  }
+  .sgm-glass-dark {
+    box-shadow:
+      inset 0 1px 0 0 rgba(241, 235, 221, 0.14),
+      inset 0 -1px 0 0 rgba(0, 0, 0, 0.25),
+      0 14px 36px -14px rgba(10, 15, 22, 0.55);
+  }
+  .sgm-glass-rim-light {
+    box-shadow: inset 0 -1px 0 0 rgba(14, 22, 34, 0.06), 0 8px 24px -16px rgba(14, 22, 34, 0.12);
+  }
+  .sgm-glass-rim-dark {
+    box-shadow: inset 0 -1px 0 0 rgba(241, 235, 221, 0.08), 0 8px 28px -16px rgba(0, 0, 0, 0.5);
+  }
+  .sgm-glass-dock {
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.26),
+      inset 0 -1px 0 0 rgba(0, 0, 0, 0.25),
+      0 20px 44px -12px rgba(14, 20, 28, 0.55);
+  }
+  .sgm-liquid-lens {
+    background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.05) 48%, rgba(217, 165, 91, 0.14) 100%);
+  }
+
+  .sgm-bar-1 { animation: sgmEq1 0.85s ease-in-out infinite; }
+  .sgm-bar-2 { animation: sgmEq2 0.72s ease-in-out infinite; }
+  .sgm-bar-3 { animation: sgmEq3 0.96s ease-in-out infinite; }
+  .sgm-float { animation: sgmFloatUp 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  .sgm-ambient-drift { animation: sgmDrift 18s ease-in-out infinite; }
+  .sgm-signal-dash { animation: sgmDashFlow 1.4s linear infinite; }
+  .sgm-halo-pulse { animation: sgmHalo 2.2s ease-in-out infinite; }
+  /* Camera/mic/screen-share state swaps: the old view is gone the instant React swaps it,
+     so only the incoming one can animate — fade and settle in instead of popping in place. */
+  .sgm-media-fade { animation: sgmMediaFade 260ms var(--sgm-ease-out) backwards; }
+}
+
+@keyframes sgmEq1 { 0%, 100% { height: 4px; } 50% { height: 13px; } }
+@keyframes sgmEq2 { 0%, 100% { height: 11px; } 50% { height: 5px; } }
+@keyframes sgmEq3 { 0%, 100% { height: 6px; } 50% { height: 14px; } }
+@keyframes sgmFloatUp {
+  0% { transform: translateY(0) scale(0.85); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(-130px) scale(1.15); opacity: 0; }
+}
+@keyframes sgmDrift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(2%, -2%, 0) scale(1.04); }
+}
+@keyframes sgmDashFlow { to { stroke-dashoffset: -20; } }
+@keyframes sgmHalo {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.12); opacity: 0.2; }
+}
+@keyframes sgmMediaFade {
+  from { opacity: 0; transform: scale(0.97); }
+}
+
+/* Transitions: enter-only, transform/opacity only. `backwards` fill leaves no transform
+   behind, so fixed and sticky descendants keep working. */
+:root { --sgm-ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+
+@layer components {
+  .sgm-root > main > *,
+  .sgm-page { animation: sgmRise 280ms var(--sgm-ease-out) backwards; }
+  .sgm-root > main > :nth-child(2) { animation-delay: 50ms; }
+  .sgm-root > main > :nth-child(n + 3) { animation-delay: 90ms; }
+
+  .sgm-overlay { animation: sgmFade 200ms ease backwards; }
+  .sgm-dialog { animation: sgmPop 220ms var(--sgm-ease-out) backwards; }
+  .sgm-pop { animation: sgmPop 160ms var(--sgm-ease-out) backwards; }
+  .sgm-drawer { animation: sgmSlideIn 260ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
+
+  :where(.sgm-root) :where(button, a) {
+    transition:
+      color 150ms ease,
+      background-color 150ms ease,
+      border-color 150ms ease,
+      box-shadow 150ms ease,
+      scale 140ms var(--sgm-ease-out);
+  }
+  :where(.sgm-root) :where(button:not(:disabled)):active { scale: 0.97; }
+}
+
+@keyframes sgmFade { from { opacity: 0; } }
+@keyframes sgmRise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes sgmPop { from { opacity: 0; scale: 0.96; } }
+@keyframes sgmSlideIn { from { opacity: 0; transform: translateX(24px); } }
+
