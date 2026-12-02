@@ -51,6 +51,11 @@ export default function HomeScreen({ navigation }: any) {
         throw new Error(data.message || "Failed to obtain meeting token.");
       }
 
+      // ponytail: mobile has no Socket.IO client, so it cannot wait for approval. Add one to support the waiting room.
+      if (data.isWaiting) {
+        throw new Error("This room has a waiting room. Join from the web app so the host can admit you.");
+      }
+
       navigation.navigate("Room", {
         roomName: cleanCode,
         token: data.token,
